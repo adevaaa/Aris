@@ -38,8 +38,8 @@ public:
 	static constexpr const char *kTutorialName = "Tutorial.ini";
 	static constexpr const char *kArchiveName = "NarutoAris.zip"; // arsip Resources + lua
 	// Lokasi di dalam zip / APK (relatif terhadap search path lua/)
-	static constexpr const char *kBundledConfig = "class/Characters.ini";
-	static constexpr const char *kBundledTutorial = "class/Tutorial.ini";
+	static constexpr const char *kBundledConfig = "lua/class/Characters.ini";
+	static constexpr const char *kBundledTutorial = "lua/class/Tutorial.ini";
 
 	// Folder tempat NarutoAris.zip diletakkan.
 	static std::string root()
