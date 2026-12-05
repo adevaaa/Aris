@@ -29,6 +29,7 @@ THE SOFTWARE.
 #include "platform/CCPlatformMacros.h"
 #include "platform/CCImage.h"
 #include "platform/CCFileUtils.h"
+#include "platform/android/CCFileUtilsAndroid.h"
 #include "jni/JniHelper.h"
 
 #include <android/log.h>
@@ -98,6 +99,14 @@ public:
 		   if (fullPathOrFontName.find("assets/") == 0)
 		   {
                fullPathOrFontName = fullPathOrFontName.substr(strlen("assets/"));	// Chop out the 'assets/' portion of the path.
+           }
+           else if (!fullPathOrFontName.empty() && fullPathOrFontName[0] != '/'
+                    && CCFileUtilsAndroid::archiveFileExists(fullPathOrFontName))
+           {
+               // Font ada di NarutoAris.zip: Typeface butuh path file asli, jadi pakai salinan di cache privat.
+               std::string cached = CCFileUtilsAndroid::archiveFileToCache(fullPathOrFontName);
+               if (!cached.empty())
+                   fullPathOrFontName = cached;
            }
 
            /**create bitmap

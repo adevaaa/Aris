@@ -58,7 +58,7 @@
 class AiCompat
 {
 public:
-	static constexpr const char *kFilePath = ArisFolder::kBundledConfig; // salinan bawaan di APK
+	static constexpr const char *kFilePath = ArisFolder::kBundledConfig; // lua/class/Characters.ini (di zip / APK)
 
 	// Nama AI untuk monName. Jika tidak ada alias, mengembalikan monName itu sendiri.
 	static std::string resolveMon(const std::string &monName)
@@ -971,12 +971,10 @@ private:
 			return;
 		loaded() = true;
 
-		// 1. /sdcard/Aris/Characters.ini (bisa diedit tanpa build ulang), 2. salinan bawaan di APK.
+		// Characters.ini dibaca dari lua/class/Characters.ini: di dalam NarutoAris.zip (dibaca langsung) atau, bila
+		// zip tidak ada, dari salinan di APK.
+		ArisFolder::prepare();
 		std::string text;
-		bool fromAris = false;
-		if (ArisFolder::prepare())
-			fromAris = ArisFolder::readFile(ArisFolder::root() + ArisFolder::kConfigName, text);
-		if (!fromAris)
 		{
 			unsigned long size = 0;
 			unsigned char *data = FileUtils::sharedFileUtils()->getFileData(kFilePath, "r", &size);
@@ -988,7 +986,7 @@ private:
 			text.assign((const char *)data, size);
 			delete[] data;
 		}
-		CCLOG("[AiCompat] konfigurasi dibaca dari %s", fromAris ? "/sdcard/Aris/Characters.ini" : "APK");
+		CCLOG("[AiCompat] konfigurasi dibaca dari %s", ArisFolder::isReady() ? "NarutoAris.zip" : "APK");
 
 		auto &map = rawMonsterMap();
 		std::string section;

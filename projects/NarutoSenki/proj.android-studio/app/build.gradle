@@ -105,8 +105,8 @@ dependencies {
     implementation project(':libcocos2dx')
 }
 
-// Resources dan lua TIDAK lagi dibundel di APK. Keduanya dibaca dari penyimpanan eksternal /sdcard/Aris/
-// (Resources/* -> /sdcard/Aris/, lua/* -> /sdcard/Aris/lua/). Untuk kembali membundel ke APK (mode lama):
+// Resources dan lua TIDAK lagi dibundel di APK. Keduanya dibaca langsung dari /sdcard/Aris/NarutoAris.zip
+// (tanpa ekstrak). Untuk kembali membundel ke APK (mode lama):
 // set PROP_BUNDLE_ASSETS=true di gradle.properties.
 def bundleAssets = project.hasProperty('PROP_BUNDLE_ASSETS') && PROP_BUNDLE_ASSETS.toString() == 'true'
 

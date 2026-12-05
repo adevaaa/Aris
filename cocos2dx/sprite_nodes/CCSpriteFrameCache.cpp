@@ -500,10 +500,20 @@ CCSpriteFrame* CCSpriteFrameCache::findLooseFrame(const char* pszName, const cha
 
     for (int i = 0; i < folderCount; ++i)
     {
-        std::string path = m_looseRoot + folders[i] + "/" + pszName;
-        FILE* fp = fopen(path.c_str(), "rb");
-        if (!fp) continue;
-        fclose(fp);
+        // root khusus "archive:/" = baca lewat CCFileUtils (mis. dari NarutoAris.zip), path relatif tanpa root
+        const bool fromArchive = (m_looseRoot == "archive:/");
+        std::string path = fromArchive ? (std::string(folders[i]) + "/" + pszName)
+                                       : (m_looseRoot + folders[i] + "/" + pszName);
+        if (fromArchive)
+        {
+            if (!CCFileUtils::sharedFileUtils()->isFileExist(path)) continue;
+        }
+        else
+        {
+            FILE* fp = fopen(path.c_str(), "rb");
+            if (!fp) continue;
+            fclose(fp);
+        }
 
         CCTexture2D* texture = CCTextureCache::sharedTextureCache()->addImage(path.c_str());
         if (!texture)

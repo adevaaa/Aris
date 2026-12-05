@@ -26,6 +26,7 @@ THE SOFTWARE.
 #include "jni/SimpleAudioEngineJni.h"
 
 #include "cocos2d.h"
+#include "platform/android/CCFileUtilsAndroid.h"
 #include <cstring>
 #include <android/log.h>
 #include <jni/JniHelper.h>
@@ -47,6 +48,15 @@ static std::string getFullPathWithoutAssetsPrefix(const char* pszFilename)
 {
     // Changing file path to full path
     std::string fullPath = CCFileUtils::sharedFileUtils()->fullPathForFilename(pszFilename);
+
+    // File ada di NarutoAris.zip (bukan di APK / path asli): MediaPlayer/SoundPool butuh path file asli,
+    // jadi satu file audio itu disalin ke cache privat aplikasi saat pertama dipakai, lalu dipakai dari sana.
+    if (!fullPath.empty() && fullPath[0] != '/' && CCFileUtilsAndroid::archiveFileExists(fullPath))
+    {
+        std::string cached = CCFileUtilsAndroid::archiveFileToCache(fullPath);
+        if (!cached.empty())
+            return cached;
+    }
     // Removing `assets` since it isn't needed for the API of playing sound.
     size_t pos = fullPath.find("assets/");
     if (pos == 0)

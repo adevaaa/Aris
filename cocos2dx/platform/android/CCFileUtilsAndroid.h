@@ -58,6 +58,17 @@ public:
      */
     unsigned char* getFileDataForAsync(const char* pszFileName, const char* pszMode, unsigned long * pSize);
     
+    /* ---- Arsip eksternal (mis. /sdcard/Aris/NarutoAris.zip) ----
+     * Dibaca langsung dari zip-nya (tanpa ekstrak). Path relatif yang tidak ada di APK dicari di arsip ini
+     * (juga dengan awalan "Resources/"). Dipakai isFileExist() dan getFileData().
+     */
+    static bool openArchive(const std::string& zipPath);
+    static bool hasArchive();
+    static bool archiveFileExists(const std::string& relPath);
+    /** Untuk API yang butuh path file asli (audio): salin satu file arsip ke cache privat aplikasi
+     *  (hanya bila belum ada / ukuran beda) lalu kembalikan path absolutnya. "" bila tidak ada di arsip. */
+    static std::string archiveFileToCache(const std::string& relPath);
+    
 private:
     unsigned char* doGetFileData(const char* pszFileName, const char* pszMode, unsigned long * pSize, bool forAsync);
 };

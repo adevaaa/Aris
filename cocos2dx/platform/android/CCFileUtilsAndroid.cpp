@@ -23,8 +23,13 @@ THE SOFTWARE.
 ****************************************************************************/
 #include "CCFileUtilsAndroid.h"
 #include "support/zip_support/ZipUtils.h"
+#include "support/zip_support/unzip.h"
 #include "platform/CCCommon.h"
 #include "jni/Java_org_cocos2dx_lib_Cocos2dxHelper.h"
+#include <sys/stat.h>
+#include <sys/types.h>
+#include <stdio.h>
+#include <set>
 
 using namespace std;
 
@@ -32,6 +37,127 @@ NS_CC_BEGIN
 
 // record the zip on the resource path
 static ZipFile *s_pZipFile = NULL;
+
+// arsip eksternal (NarutoAris.zip), dibaca langsung tanpa ekstrak
+static ZipFile *s_pArchiveZip = NULL;
+
+// Cari nama entri di arsip: persis, atau dengan awalan "Resources/".
+static bool findArchiveKey(const std::string& rel, std::string& key)
+{
+    if (!s_pArchiveZip || rel.empty() || rel[0] == '/')
+        return false;
+
+    std::string name = rel;
+    if (name.compare(0, 2, "./") == 0)
+        name.erase(0, 2);
+
+    if (s_pArchiveZip->fileExists(name))
+    {
+        key = name;
+        return true;
+    }
+    std::string withRes = "Resources/" + name;
+    if (s_pArchiveZip->fileExists(withRes))
+    {
+        key = withRes;
+        return true;
+    }
+    return false;
+}
+
+bool CCFileUtilsAndroid::openArchive(const std::string& zipPath)
+{
+    if (s_pArchiveZip)
+        return true;
+
+    // pastikan berkas ada dan benar-benar zip yang valid sebelum dipakai
+    unzFile probe = unzOpen(zipPath.c_str());
+    if (!probe)
+    {
+        CCLOG("[Aris] %s tidak ada / bukan zip yang valid", zipPath.c_str());
+        return false;
+    }
+    unzClose(probe);
+
+    // filter kosong: semua entri bisa diakses
+    s_pArchiveZip = new ZipFile(zipPath, "");
+    CCLOG("[Aris] membaca langsung dari %s (tanpa ekstrak)", zipPath.c_str());
+    return true;
+}
+
+bool CCFileUtilsAndroid::hasArchive()
+{
+    return s_pArchiveZip != NULL;
+}
+
+bool CCFileUtilsAndroid::archiveFileExists(const std::string& relPath)
+{
+    std::string key;
+    return findArchiveKey(relPath, key);
+}
+
+std::string CCFileUtilsAndroid::archiveFileToCache(const std::string& relPath)
+{
+    std::string key;
+    if (!findArchiveKey(relPath, key))
+        return "";
+
+    std::string base = CCFileUtils::sharedFileUtils()->getWritablePath();
+    if (base.empty())
+        return "";
+    base += "aris_cache/";
+
+    std::string name = relPath;
+    if (name.compare(0, 2, "./") == 0)
+        name.erase(0, 2);
+    const std::string dest = base + name;
+
+    // sudah diperiksa/disalin pada sesi ini: pakai langsung (hindari membaca ulang seluruh file)
+    static std::set<std::string> s_done;
+    if (s_done.find(dest) != s_done.end())
+        return dest;
+
+    // sudah ada di cache dengan ukuran sama?
+    unsigned long size = 0;
+    unsigned char* data = s_pArchiveZip->getFileData(key, &size);
+    if (!data)
+        return "";
+
+    struct stat st;
+    if (stat(dest.c_str(), &st) == 0 && (unsigned long)st.st_size == size)
+    {
+        delete[] data;
+        s_done.insert(dest);
+        return dest;
+    }
+
+    // buat folder bertingkat (mkdir -p)
+    for (size_t i = 1; i < dest.size(); ++i)
+    {
+        if (dest[i] == '/')
+        {
+            const std::string part = dest.substr(0, i);
+            if (stat(part.c_str(), &st) != 0)
+                mkdir(part.c_str(), 0777);
+        }
+    }
+
+    bool ok = false;
+    FILE* fp = fopen(dest.c_str(), "wb");
+    if (fp)
+    {
+        ok = fwrite(data, 1, size, fp) == size;
+        fclose(fp);
+    }
+    delete[] data;
+    if (!ok)
+    {
+        CCLOG("[Aris] gagal menyalin %s ke cache", relPath.c_str());
+        return "";
+    }
+    s_done.insert(dest);
+    return dest;
+}
 
 CCFileUtils* CCFileUtils::sharedFileUtils()
 {
@@ -52,6 +178,7 @@ CCFileUtilsAndroid::CCFileUtilsAndroid()
 CCFileUtilsAndroid::~CCFileUtilsAndroid()
 {
     CC_SAFE_DELETE(s_pZipFile);
+    CC_SAFE_DELETE(s_pArchiveZip);
 }
 
 bool CCFileUtilsAndroid::init()
@@ -81,7 +208,13 @@ bool CCFileUtilsAndroid::isFileExist(const std::string& strFilePath)
         if (s_pZipFile->fileExists(strPath))
         {
             bFound = true;
-        } 
+        }
+        else if (s_pArchiveZip)
+        {
+            // tidak ada di APK: cari di arsip eksternal (NarutoAris.zip)
+            std::string key;
+            bFound = findArchiveKey(strFilePath, key);
+        }
     }
     else
     {
@@ -139,6 +272,19 @@ unsigned char* CCFileUtilsAndroid::doGetFileData(const char* pszFileName, const 
         else
         {
             pData = s_pZipFile->getFileData(fullPath.c_str(), pSize);
+        }
+
+        // tidak ada di APK: baca langsung dari arsip eksternal (NarutoAris.zip)
+        if (!pData && s_pArchiveZip)
+        {
+            std::string key;
+            if (findArchiveKey(fullPath, key))
+            {
+                if (forAsync)
+                    pData = s_pArchiveZip->getFileData(key, pSize, s_pArchiveZip->_dataThread);
+                else
+                    pData = s_pArchiveZip->getFileData(key, pSize);
+            }
         }
     }
     else

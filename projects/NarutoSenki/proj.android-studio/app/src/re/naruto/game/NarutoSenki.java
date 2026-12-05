@@ -19,10 +19,8 @@ import org.cocos2dx.lib.Cocos2dxActivity;
 import org.cocos2dx.lib.Cocos2dxGLSurfaceView;
 
 public class NarutoSenki extends Cocos2dxActivity{
-	// Resources dan lua dibaca dari penyimpanan eksternal (bukan dari APK):
-	//   isi Resources/ -> /sdcard/Aris/        isi lua/ -> /sdcard/Aris/lua/  (wajib ada main.lua)
-	private static final String ARIS_LUA_MAIN = "/sdcard/Aris/lua/main.lua";
-	// Arsip berisi Resources + lua; diekstrak otomatis oleh game saat dibuka.
+	// Resources dan lua dibaca LANGSUNG dari arsip eksternal (bukan dari APK, dan tidak diekstrak ke /sdcard/Aris):
+	//   /sdcard/Aris/NarutoAris.zip  (berisi lua/main.lua, Maps/, Unit/, UI/, Audio/, ...)
 	private static final String ARIS_ARCHIVE = "/sdcard/Aris/NarutoAris.zip";
 
 	private boolean readyAtLaunch = true;
@@ -45,7 +43,7 @@ public class NarutoSenki extends Cocos2dxActivity{
 			new AlertDialog.Builder(this)
 				.setTitle("Data game belum siap")
 				.setMessage(nowReady
-					? "Data ditemukan di /sdcard/Aris. Buka ulang game."
+					? "NarutoAris.zip ditemukan di /sdcard/Aris. Buka ulang game."
 					: "Taruh NarutoAris.zip (berisi Resources dan lua) di /sdcard/Aris/, pastikan izin penyimpanan "
 						+ "diberikan, lalu buka ulang game.")
 				.setCancelable(false)
@@ -58,8 +56,8 @@ public class NarutoSenki extends Cocos2dxActivity{
 		}
 	}
 
-	// true jika game punya skrip Lua: dibundel di APK (PROP_BUNDLE_ASSETS=true), sudah ada di /sdcard/Aris/lua/,
-	// atau ada arsip NarutoAris.zip yang akan diekstrak.
+	// true jika game punya skrip Lua: dibundel di APK (PROP_BUNDLE_ASSETS=true) atau ada arsip NarutoAris.zip
+	// yang dibaca langsung.
 	private boolean isDataReady() {
 		try {
 			String[] bundled = getAssets().list("lua");
@@ -67,10 +65,10 @@ public class NarutoSenki extends Cocos2dxActivity{
 		} catch (Exception e) {
 			// abaikan, lanjut cek folder eksternal
 		}
-		return new File(ARIS_LUA_MAIN).isFile() || new File(ARIS_ARCHIVE).isFile();
+		return new File(ARIS_ARCHIVE).isFile();
 	}
 
-	// Izin penyimpanan untuk folder data /sdcard/Aris (Resources & lua). Setelah izin diberikan, buka ulang game.
+	// Izin penyimpanan untuk membaca /sdcard/Aris/NarutoAris.zip. Setelah izin diberikan, buka ulang game.
 	private void requestStorageAccess() {
 		try {
 			if (Build.VERSION.SDK_INT >= 30) {

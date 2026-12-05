@@ -63,13 +63,9 @@ bool AppDelegate::applicationDidFinishLaunching()
 	pEngine->addSearchPath("lua");
 	FileUtils::sharedFileUtils()->addSearchPath("lua");
 	CCLOG("------ Android writable path -> %s", FileUtils::sharedFileUtils()->getWritablePath().c_str());
-	// Folder data /sdcard/Aris (menimpa isi APK). Jika izin belum diberikan, dicoba lagi saat konfigurasi dibaca.
-	if (ArisFolder::prepare())
-	{
-		// require() mencari modul di /sdcard/Aris/lua lebih dulu (skrip di sana menimpa yang di APK).
-		const std::string code = "package.path = '" + ArisFolder::root() + "lua/?.lua;' .. package.path";
-		pStack->executeString(code.c_str());
-	}
+	// Buka /sdcard/Aris/NarutoAris.zip untuk dibaca langsung (tanpa ekstrak). Jika zip/izin belum ada, dipakai isi
+	// APK saja. require() mencari "lua/?.lua" lewat CCFileUtils, jadi skrip di dalam zip ikut terbaca.
+	ArisFolder::prepare();
 #endif
 #if (CC_TARGET_PLATFORM == CC_PLATFORM_WIN32)
 	pEngine->addSearchPath("../../lua");
@@ -176,11 +172,11 @@ bool AppDelegate::applicationDidFinishLaunching()
 
 	// 3. execute main lua script
 #if (CC_TARGET_PLATFORM == CC_PLATFORM_ANDROID)
-	// Resources & lua dibaca dari /sdcard/Aris. Jika main.lua belum ada (izin belum diberikan / folder belum
-	// disalin), jangan jalankan Lua agar tidak crash; NarutoSenki.java menampilkan petunjuknya.
+	// Resources & lua dibaca dari NarutoAris.zip. Jika main.lua belum ada (izin belum diberikan / zip belum
+	// ditaruh), jangan jalankan Lua agar tidak crash; NarutoSenki.java menampilkan petunjuknya.
 	if (!ArisFolder::mainLuaExists())
 	{
-		CCLOG("[Aris] %slua/main.lua belum ada, Lua tidak dijalankan", ArisFolder::root().c_str());
+		CCLOG("[Aris] lua/main.lua tidak ditemukan (letakkan %s), Lua tidak dijalankan", ArisFolder::archivePath().c_str());
 		return true;
 	}
 #endif

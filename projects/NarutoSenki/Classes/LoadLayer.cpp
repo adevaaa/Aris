@@ -17,9 +17,9 @@ bool LoadLayer::init()
 	if (!Layer::init())
 		return false;
 
-	// Baca ulang /sdcard/Aris/Characters.ini tiap pertandingan dimulai (belum ada unit hidup di titik ini).
+	// Baca ulang Characters.ini (dari NarutoAris.zip) tiap pertandingan dimulai (belum ada unit hidup di titik ini).
 	AiCompat::reload();
-	// PNG lepas di /sdcard/Aris/{UI,Select,Result,Report,Record,Ougis} dibaca ulang (file baru/diganti terlihat).
+	// PNG lepas di {UI,Select,Result,Report,Record,Ougis} (di dalam NarutoAris.zip) dibaca ulang.
 	SpriteFrameCache::sharedSpriteFrameCache()->purgeLooseFrames();
 
 	// produce the menu_bar
