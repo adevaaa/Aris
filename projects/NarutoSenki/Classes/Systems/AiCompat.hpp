@@ -4,6 +4,7 @@
 #include "Systems/BuffConfig.hpp"
 #include "Systems/SummonConfig.hpp"
 
+#include <functional>
 #include <string>
 #include <unordered_map>
 #include <utility>
@@ -489,6 +490,7 @@ public:
 		rawPlistConfig().clear();
 		rawMainChars().clear();
 		rawCharMap().clear();
+		currentGroup().clear();
 		SummonConfig::clear();
 		BuffConfig::clear();
 		rawCatchMap().clear();
@@ -867,6 +869,7 @@ private:
 	//   skill1 = Tobi             (menempel ke karakter di atasnya)
 	static void parseCharLine(const std::string &line, std::string &currentChar, bool &inBrace)
 	{
+		const bool wasInBrace = inBrace; // sudah di dalam { } dari baris sebelumnya
 		bool closes = line.find('}') != std::string::npos;
 		if (line.find('{') != std::string::npos)
 			inBrace = true;
@@ -875,6 +878,19 @@ private:
 		for (auto &c : text)
 			if (c == '{' || c == '}')
 				c = ' ';
+
+		// Beberapa nama dalam satu baris: "Ashura, Nagato = Kisame". Nama tanpa '=' ditampung di sini dan hanya
+		// berlaku sampai '=' pada baris yang SAMA; kalau baris berakhir tanpa '=', nama itu dibuang.
+		std::vector<std::string> pending;
+		bool seenEquals = false;
+
+		// Karakter aktif = currentChar + anggota grup (nama lain yang ditulis sebelum '=' di baris yang sama).
+		auto forActive = [&](const std::function<void(const std::string &)> &fn)
+		{
+			fn(currentChar);
+			for (auto &g : currentGroup())
+				fn(g);
+		};
 
 		size_t start = 0;
 		while (start <= text.size())
@@ -890,15 +906,28 @@ private:
 			auto e = seg.find('=');
 			if (e == std::string::npos)
 			{
-				// nama tanpa '=' di dalam { }: AI untuk karakter di atasnya
 				std::string v = unquote(seg);
-				if (inBrace && !currentChar.empty() && !v.empty() && rawCharMap()[currentChar].ai.empty())
+				if (v.empty())
+					continue;
+				if (wasInBrace || seenEquals)
 				{
-					rawCharMap()[currentChar].ai = v;
-					CCLOG("[AiCompat] Char %s -> AI %s", currentChar.c_str(), v.c_str());
+					// nama tanpa '=' di dalam { }: AI untuk karakter di atasnya
+					if (inBrace && !currentChar.empty())
+						forActive([&](const std::string &n)
+								  {
+									  if (!n.empty() && rawCharMap()[n].ai.empty())
+									  {
+										  rawCharMap()[n].ai = v;
+										  CCLOG("[AiCompat] Char %s -> AI %s", n.c_str(), v.c_str());
+									  } });
+				}
+				else
+				{
+					pending.push_back(v);
 				}
 				continue;
 			}
+			seenEquals = true;
 
 			std::string k = unquote(seg.substr(0, e));
 			std::string v = unquote(seg.substr(e + 1));
@@ -909,13 +938,18 @@ private:
 			if (rk.empty())
 			{
 				// "Nama = Nilai" atau "Nama = {" (AI menyusul di baris berikutnya)
+				// Nama yang ditampung sebelumnya (Ashura, Nagato = ...) ikut jadi grup.
 				currentChar = k;
-				auto &entry = rawCharMap()[k];
-				if (!v.empty())
-				{
-					entry.ai = v;
-					CCLOG("[AiCompat] Char %s -> AI %s", k.c_str(), v.c_str());
-				}
+				currentGroup() = pending;
+				pending.clear();
+				forActive([&](const std::string &n)
+						  {
+							  auto &entry = rawCharMap()[n];
+							  if (!v.empty())
+							  {
+								  entry.ai = v;
+								  CCLOG("[AiCompat] Char %s -> AI %s", n.c_str(), v.c_str());
+							  } });
 				continue;
 			}
 
@@ -926,20 +960,28 @@ private:
 				CCLOG("[AiCompat] %s = %s diabaikan: belum ada karakter di atasnya", k.c_str(), v.c_str());
 				continue;
 			}
-			auto &ranges = rawCharMap()[currentChar].ranges;
-			bool replaced = false;
-			for (auto &r : ranges)
-				if (r.first == rk)
-				{
-					r.second = v;
-					replaced = true;
-				}
-			if (!replaced)
-				ranges.push_back({rk, v});
+			forActive([&](const std::string &n)
+					  {
+						  auto &ranges = rawCharMap()[n].ranges;
+						  bool replaced = false;
+						  for (auto &r : ranges)
+							  if (r.first == rk)
+							  {
+								  r.second = v;
+								  replaced = true;
+							  }
+						  if (!replaced)
+							  ranges.push_back({rk, v}); });
 		}
 
 		if (closes)
 			inBrace = false;
+	}
+
+	static std::vector<std::string> &currentGroup()
+	{
+		static std::vector<std::string> group;
+		return group;
 	}
 
 	static bool &loaded()
@@ -994,6 +1036,7 @@ private:
 		std::string cloneText;	 // isi section #Clone (diurai setelah selesai membaca)
 		std::string buffText;	 // isi section #Buff (diurai setelah selesai membaca)
 		std::string currentChar; // karakter terakhir di section #Char
+		currentGroup().clear();
 		bool inBrace = false;	 // sedang di dalam { ... } yang belum ditutup
 		size_t pos = 0;
 		while (pos <= text.size())
