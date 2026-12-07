@@ -193,7 +193,7 @@ class Ino : public Hero
 				hero->_isAI = false;
 				gameLayer->getHudLayer()->_isAllButtonLocked = false;
 			}
-			else if (inoIsPlayer && hero->_state != State::DEAD)
+			else if (inoIsPlayer && hero->getState() != State::DEAD)
 			{
 				// Saat dikendalikan pemain, AI hero ini dimatikan (lihat onHit Shintenshin): nyalakan lagi.
 				hero->unschedule(schedule_selector(Ino::setAI));
