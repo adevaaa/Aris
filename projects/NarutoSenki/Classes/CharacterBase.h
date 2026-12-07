@@ -139,6 +139,7 @@ public:
 	const BuffDef*		_luaBuff = nullptr;	// buff yang sedang aktif (null jika tidak ada)
 	BuffSnapshot		_luaBuffSnap;		// nilai asli yang dipulihkan saat buff mati
 	bool				_luaImmune = false;	// Imun: tidak terkena damage
+	int					_luaArmored2 = -1;	// Armored2 (#Buff): -1 belum dicek, 0 tidak, 1 ya
 	CCArray*			_luaXml = nullptr;	// XML karakter (dibaca saat buff pertama), dilepas di ~Hero
 	void				luaBuffTimeout(float dt);
 	// Pengganti pemanggilan langsung setActionResume() dari XML: memberi kesempatan #Buff menutup buff dulu.

@@ -13,7 +13,7 @@
  * Tanpa ketergantungan ke CharacterBase. Logika game ada di Systems/BuffSystem.hpp.
  *
  *   #Buff
- *   Kabuto = { id = 11, idle = Skill10, Walk = Skill11, nAttack = Skill12, Armored, Imun, closing = timer, lock = skill02+skill03 }
+ *   Kabuto = { id = 11, idle = Skill10, Walk = Skill11, nAttack = Skill12, Armored, Armored2, Imun, closing = timer, lock = skill02+skill03 }
  *
  * skillNN = aksi ke-NN di XML karakter (urutan file: skill01 = aksi ke-8, skill10 = aksi ke-17, dst).
  */
@@ -32,6 +32,7 @@ struct BuffDef
 
 	bool armored = false; // tidak terkena crowd control
 	bool imun = false;	  // tidak terkena damage
+	bool armored2 = false; // Armored2: kebal crowd control SEBELUM buff aktif, mati saat buff aktif, menyala lagi setelah buff mati
 	bool lockAll = false; // Skills = Lock: semua skill terkunci selama buff aktif
 
 	std::vector<int> hide; // skill disembunyikan (dan dikunci) selama buff aktif
@@ -141,7 +142,7 @@ private:
 			if (eq == std::string::npos)
 			{
 				std::string f = SummonConfig::lower(SummonConfig::unquote(seg));
-				if (f == "armored" || f == "armor" || f == "imun" || f == "immune" || f == "invincible")
+				if (f == "armored" || f == "armor" || f == "armored2" || f == "armor2" || f == "imun" || f == "immune" || f == "invincible")
 					items.push_back({f, "true"});
 				else if (!items.empty())
 					items.back().second += "," + seg;
@@ -181,6 +182,8 @@ private:
 				d.dead = firstSkill(v);
 			else if (k == "hurt")
 				d.hurt = firstSkill(v);
+			else if (k == "armored2" || k == "armor2")
+				d.armored2 = true;
 			else if (k == "armored" || k == "armor")
 				d.armored = true;
 			else if (k == "imun" || k == "immune" || k == "invincible")

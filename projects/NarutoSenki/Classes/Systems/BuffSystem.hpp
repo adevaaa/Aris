@@ -108,6 +108,8 @@ public:
 			setSkillIcon(c, slot, true);
 		}
 
+		if (def->armored2)
+			c->_isArmored = false; // Armored2: kebal hanya sebelum buff, selama buff aktif bisa kena crowd control
 		if (def->armored)
 			c->_isArmored = true;
 		if (def->imun)
@@ -186,7 +188,7 @@ public:
 			setSkillIcon(c, slot, false);
 		}
 
-		c->_isArmored = snap.armored;
+		c->_isArmored = snap.armored || def->armored2; // Armored2: menyala lagi setelah buff mati
 		c->_luaImmune = false;
 		snap = BuffSnapshot();
 

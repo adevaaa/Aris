@@ -246,6 +246,18 @@ void CharacterBase::readData(CCArray *tmpData, string &attackType, uint32_t &att
 
 void CharacterBase::update(float dt)
 {
+	// Armored2 (#Buff): kebal crowd control selama buff TIDAK aktif; dijaga tiap frame supaya reset _isArmored lain tidak menghapusnya.
+	if (_luaArmored2 < 0)
+	{
+		_luaArmored2 = 0;
+		if (const auto *bdefs = AiCompat::buffDefs(getName()))
+			for (auto &d : *bdefs)
+				if (d.armored2)
+					_luaArmored2 = 1;
+	}
+	if (_luaArmored2 > 0 && !_luaBuff && _state != State::DEAD)
+		_isArmored = true;
+
 	if (_healBuffEffect)
 	{
 		_healBuffEffect->setPositionX(getContentSize().width / 2 + (_isFlipped ? 2 : -2));
