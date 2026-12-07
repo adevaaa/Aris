@@ -7,10 +7,10 @@ android {
     buildToolsVersion "31.0.0"
 
     defaultConfig {
-        applicationId "net.zakume.game"
+        applicationId "aris.zakume.narsen"
         minSdkVersion 21
         //noinspection ExpiredTargetSdkVersion
-        targetSdkVersion 31
+        targetSdkVersion 34
         versionCode 2
         versionName "2.1"
 
