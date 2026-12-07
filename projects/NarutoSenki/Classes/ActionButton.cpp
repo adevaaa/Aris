@@ -584,6 +584,9 @@ void ActionButton::unLock()
 	{
 		markSprite->stopAllActions();
 		markSprite->setPercentage(0);
+		// Jika skill masih dalam cooldown (mis. buff mati lalu tombol dibuka/dikunci ulang), lanjutkan lingkaran
+		// gelap yang berputar dari sisa waktu, bukan dihapus.
+		resumeCooldownMark();
 	}
 
 	uint32_t ckr = getGameLayer()->currentPlayer->getCKR();
@@ -611,6 +614,37 @@ void ActionButton::unLock()
 	}
 
 	_isLock = false;
+}
+
+// Lanjutkan animasi lingkaran cooldown dari sisa waktu (_timeCount). Dipakai setelah setLock/unLock/setHidden
+// menghentikan action markSprite padahal cooldown masih berjalan (label CD dan _timeCount tetap jalan sendiri).
+void ActionButton::resumeCooldownMark()
+{
+	if (!markSprite || _abType == OUGIS1 || _abType == OUGIS2 || _abType == Item1)
+		return;
+	const uint32_t remain = getTimeCount();
+	const uint32_t total = getCD();
+	if (remain == 0 || total == 0)
+		return;
+
+	float percent = remain * 100.0f / total;
+	if (percent > 99.999f)
+		percent = 99.999f;
+
+	auto fromTo = CCProgressFromTo::create(remain / 1000.0f, percent, 0);
+	Action *resume;
+	if (_isDoubleSkill)
+	{
+		auto callback = CallFunc::create(std::bind(&ActionButton::clearClick, this));
+		resume = newSequence(fromTo, callback);
+	}
+	else
+	{
+		resume = fromTo;
+	}
+	markSprite->stopAllActions();
+	markSprite->setPercentage(percent);
+	markSprite->runAction(resume);
 }
 
 void ActionButton::createFreezeAnimation()

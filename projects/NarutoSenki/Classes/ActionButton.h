@@ -76,6 +76,7 @@ protected:
 	void applyHidden();
 	void showBlinkMask(bool show);
 	void createFreezeAnimation();
+	void resumeCooldownMark();
 	void clearClick();
 
 	bool containsTouchLocation(Touch *touch);
