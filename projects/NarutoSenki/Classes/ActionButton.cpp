@@ -11,6 +11,8 @@ ActionButton::ActionButton()
 	_clickTime = 0;
 	_clickNum = 0;
 	_isMarkVisable = true;
+	_hidden = false;
+	_blinkMaskWanted = true;
 	_isLock = false;
 	_isColdChanged = false;
 	clipper = nullptr;
@@ -63,7 +65,7 @@ bool ActionButton::containsTouchLocation(Touch *touch)
 
 bool ActionButton::ccTouchBegan(Touch *touch, Event *event)
 {
-	if (!containsTouchLocation(touch) || _delegate->_isAllButtonLocked)
+	if (_hidden || !containsTouchLocation(touch) || _delegate->_isAllButtonLocked)
 	{
 		return false;
 	}
@@ -235,6 +237,7 @@ void ActionButton::beganAnimation(bool isLock)
 #endif
 
 			_delegate->addChild(cdLabel, 200);
+			applyHidden();
 		}
 		schedule(schedule_selector(ActionButton::updateCDLabel), 1.0f);
 
@@ -298,6 +301,7 @@ void ActionButton::setMarkSprite(const char *mark)
 	markSprite->setScale(DESKTOP_UI_MASK_SCALE);
 #endif
 	_delegate->addChild(markSprite, 500);
+	applyHidden();
 
 	if (_abType == GearBtn)
 	{
@@ -337,6 +341,7 @@ void ActionButton::setOugisMark()
 								 getPositionY() + getContentSize().height / 2));
 #endif
 	_delegate->addChild(lockLabel1, 200);
+	applyHidden();
 }
 
 void ActionButton::setProgressMark()
@@ -399,6 +404,7 @@ void ActionButton::setProgressMark()
 	proressblinkMask->runAction(RepeatForever::create(fd2));
 
 	_delegate->addChild(proressblinkMask, 200);
+	_blinkMaskWanted = true;
 
 	if (_abType == OUGIS2)
 	{
@@ -412,6 +418,8 @@ void ActionButton::setProgressMark()
 			}
 		}
 	}
+
+	applyHidden();
 }
 
 void ActionButton::updateProgressMark()
@@ -434,7 +442,7 @@ void ActionButton::updateProgressMark()
 				proressmarkSprite->setRotation(-1.0f * ((ckr / 15000.0f) * 50));
 
 			if (proressblinkMask)
-				proressblinkMask->setVisible(false);
+				showBlinkMask(false);
 		}
 		else if (ckr < 30000)
 		{
@@ -446,7 +454,7 @@ void ActionButton::updateProgressMark()
 
 			if (proressblinkMask && !_isLock)
 			{
-				proressblinkMask->setVisible(true);
+				showBlinkMask(true);
 				proressblinkMask->stopAllActions();
 				auto fd = FadeOut::create(0.5f);
 				proressblinkMask->runAction(RepeatForever::create(fd));
@@ -490,7 +498,7 @@ void ActionButton::updateProgressMark()
 				proressmarkSprite->setRotation(-1.0f * ((ckr2 / 25000.0f) * 85));
 
 			if (proressblinkMask)
-				proressblinkMask->setVisible(false);
+				showBlinkMask(false);
 		}
 		else if (ckr2 < 50000)
 		{
@@ -502,7 +510,7 @@ void ActionButton::updateProgressMark()
 
 			if (proressblinkMask && !_isLock)
 			{
-				proressblinkMask->setVisible(true);
+				showBlinkMask(true);
 				proressblinkMask->stopAllActions();
 				auto fd = FadeOut::create(0.5f);
 				proressblinkMask->runAction(RepeatForever::create(fd));
@@ -565,7 +573,7 @@ void ActionButton::setLock()
 
 	if (proressblinkMask)
 	{
-		proressblinkMask->setVisible(false);
+		showBlinkMask(false);
 	}
 	_isLock = true;
 }
@@ -587,7 +595,7 @@ void ActionButton::unLock()
 		{
 			if (proressblinkMask)
 			{
-				proressblinkMask->setVisible(true);
+				showBlinkMask(true);
 			}
 		}
 	}
@@ -597,7 +605,7 @@ void ActionButton::unLock()
 		{
 			if (proressblinkMask)
 			{
-				proressblinkMask->setVisible(false);
+				showBlinkMask(false);
 			}
 		}
 	}
@@ -629,6 +637,55 @@ void ActionButton::createFreezeAnimation()
 void ActionButton::clearClick()
 {
 	_clickNum = 0;
+}
+
+void ActionButton::showBlinkMask(bool show)
+{
+	_blinkMaskWanted = show;
+	if (proressblinkMask)
+		proressblinkMask->setVisible(show && !_hidden);
+}
+
+void ActionButton::applyHidden()
+{
+	if (!_hidden)
+		return;
+	Node *nodes[] = {markSprite, ougismarkSprite, clipper, progressPointSprite, proressblinkMask, cdLabel, lockLabel1, lockLabel2, gearSign};
+	for (Node *n : nodes)
+		if (n)
+			n->setVisible(false);
+}
+
+void ActionButton::setHidden(bool hidden)
+{
+	if (_hidden == hidden)
+		return;
+	_hidden = hidden;
+	setVisible(!hidden);
+	if (hidden)
+	{
+		applyHidden();
+		return;
+	}
+	// tampil lagi: kembalikan ke keadaan normal (bukan dipaksa true semua)
+	if (markSprite)
+		markSprite->setVisible(true);
+	if (ougismarkSprite)
+		ougismarkSprite->setVisible(_isMarkVisable);
+	if (clipper)
+		clipper->setVisible(true);
+	if (progressPointSprite)
+		progressPointSprite->setVisible(true);
+	if (proressblinkMask)
+		proressblinkMask->setVisible(_blinkMaskWanted);
+	if (cdLabel)
+		cdLabel->setVisible(true);
+	if (lockLabel1)
+		lockLabel1->setVisible(true);
+	if (lockLabel2)
+		lockLabel2->setVisible(true);
+	if (gearSign)
+		gearSign->setVisible(true);
 }
 
 void ActionButton::clearOugisMark()

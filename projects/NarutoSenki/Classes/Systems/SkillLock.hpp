@@ -143,10 +143,11 @@ private:
 			return;
 		// disembunyikan hanya jika Hide; ditampilkan lagi hanya jika sebelumnya kita yang menyembunyikan
 		// (tombol yang memang disembunyikan game tidak boleh muncul)
+		// setHidden: tombol + lingkaran lock, mark ougis, progress chakra, kedipan, dan label CD ikut hilang/muncul
 		if (owner->_luaSkillHide[skill])
-			btn->setVisible(false);
+			btn->setHidden(true);
 		else if (wasHidden)
-			btn->setVisible(true);
+			btn->setHidden(false);
 		if (owner->_luaSkillLock[skill])
 			btn->setLock();
 		else if (wasLocked && layer->currentPlayer)

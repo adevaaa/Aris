@@ -41,6 +41,13 @@ public:
 
 	bool _isMarkVisable;
 
+	// Hide (#Buff): sembunyikan tombol BESERTA semua elemen pendampingnya (lingkaran lock, mark ougis, progress chakra,
+	// kedipan, label CD/LV), karena elemen itu anak HudLayer, bukan anak tombol. Tombol tersembunyi tidak bisa disentuh.
+	bool _hidden;
+	bool _blinkMaskWanted; // status logis proressblinkMask (tampil/tidak) terlepas dari _hidden
+	void setHidden(bool hidden);
+	bool isHidden() const { return _hidden; }
+
 	PROP(ABType, _abType, ABType);
 	GearType _gearType;
 
@@ -66,6 +73,8 @@ protected:
 	bool ccTouchBegan(Touch *touch, Event *event);
 	void ccTouchEnded(Touch *touch, Event *event);
 
+	void applyHidden();
+	void showBlinkMask(bool show);
 	void createFreezeAnimation();
 	void clearClick();
 
