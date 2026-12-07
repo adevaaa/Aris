@@ -164,41 +164,58 @@ class Ino : public Hero
 		checkHealingState();
 	}
 
+	// Lepaskan semua hero yang sedang dikendalikan, lalu kembalikan kendali (currentPlayer, tombol skill, kamera) ke Ino.
+	void releaseControlled()
+	{
+		auto gameLayer = getGameLayer();
+		const bool inoIsPlayer = isPlayer();
+
+		for (auto hero : gameLayer->_CharacterArray)
+		{
+			if (!hero->_isControlled)
+				continue;
+
+			hero->_isControlled = false;
+			hero->setController(nullptr);
+
+			// currentPlayer harus kembali ke Ino sebelum changeGroup() (warna HP bar dihitung dari group currentPlayer)
+			if (inoIsPlayer)
+			{
+				gameLayer->controlChar = nullptr;
+				gameLayer->currentPlayer = this;
+			}
+
+			hero->changeGroup();
+
+			if (hero->isPlayer())
+			{
+				hero->unschedule(schedule_selector(Ino::setAI));
+				hero->_isAI = false;
+				gameLayer->getHudLayer()->_isAllButtonLocked = false;
+			}
+			else if (inoIsPlayer && hero->_state != State::DEAD)
+			{
+				// Saat dikendalikan pemain, AI hero ini dimatikan (lihat onHit Shintenshin): nyalakan lagi.
+				hero->unschedule(schedule_selector(Ino::setAI));
+				hero->doAI();
+			}
+		}
+
+		if (inoIsPlayer)
+		{
+			gameLayer->currentPlayer = this;
+			gameLayer->getHudLayer()->updateSkillButtons();
+		}
+	}
+
 	void resumeAction(float dt) override
 	{
 		if (!_isArmored)
 			return;
 
-		for (auto hero : getGameLayer()->_CharacterArray)
-		{
-			if (hero->_isControlled)
-			{
-				hero->_isControlled = false;
-				if (hero->isPlayer())
-				{
-					hero->_isAI = false;
-					hero->unschedule(schedule_selector(Ino::setAI));
-					getGameLayer()->getHudLayer()->_isAllButtonLocked = false;
-				}
-				if (isPlayer())
-				{
-					// auto controlledHero = getGameLayer()->currentPlayer;
-					// controlledHero->_isAI = true;
-					// controlledHero->doAI();
-					// _isControlled = false;
-
-					// getGameLayer()->currentPlayer = this;
-					getGameLayer()->controlChar = nullptr;
-					// getGameLayer()->getHudLayer()->updateSkillButtons();
-				}
-				if (_state != State::DEAD)
-				{
-					idle();
-				}
-				hero->changeGroup();
-				hero->setController(nullptr);
-			}
-		}
+		releaseControlled();
+		if (_state != State::DEAD)
+			idle();
 
 		_isArmored = false;
 		CharacterBase::resumeAction(dt);
@@ -208,25 +225,7 @@ class Ino : public Hero
 	{
 		unschedule(schedule_selector(Ino::resumeAction));
 
-		for (auto hero : getGameLayer()->_CharacterArray)
-		{
-			if (hero->_isControlled)
-			{
-				hero->_isControlled = false;
-				hero->changeGroup();
-				if (hero->isPlayer())
-				{
-					hero->unschedule(schedule_selector(Ino::setAI));
-					hero->_isAI = false;
-					getGameLayer()->getHudLayer()->_isAllButtonLocked = false;
-				}
-				if (isPlayer())
-				{
-					getGameLayer()->controlChar = nullptr;
-				}
-				hero->setController(nullptr);
-			}
-		}
+		releaseControlled();
 
 		_isArmored = false;
 	}

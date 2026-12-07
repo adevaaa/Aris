@@ -523,6 +523,9 @@ void CharacterBase::acceptAttack(Ref *object)
 									// Set controlled character to player
 									getGameLayer()->controlChar = this;
 									getGameLayer()->currentPlayer = this;
+									// Ougis2 Ino menandai skill belum selesai (SkillFinish = false) dan tidak pernah di-reset selama
+									// Ino diam mengendalikan hero ini -> tombol skill hero yang dikendalikan terkunci. Buka kuncinya.
+									getGameLayer()->setSkillFinish(true);
 									getGameLayer()->getHudLayer()->updateSkillButtons();
 									idle();
 								}
@@ -4064,7 +4067,7 @@ void CharacterBase::attack(ABType type)
 		sAttack(SKILL3);
 		break;
 	case OUGIS1:
-		if (isNotPlayer() || _isAI)
+		if ((isNotPlayer() || _isAI) && !(_isControlled && _controller && _controller->isPlayer()))
 		{
 			uint32_t ckr = getCKR();
 			if (ckr >= 15000)
@@ -4089,7 +4092,7 @@ void CharacterBase::attack(ABType type)
 		oAttack(OUGIS1);
 		break;
 	case OUGIS2:
-		if (isNotPlayer() || _isAI)
+		if ((isNotPlayer() || _isAI) && !(_isControlled && _controller && _controller->isPlayer()))
 		{
 			uint32_t ckr2 = getCKR2();
 			if (ckr2 >= 25000)
@@ -4746,23 +4749,22 @@ void CharacterBase::dead()
 		_isControlled = false;
 		if (_controller->isPlayer())
 		{
-			if (_controller->getName() == HeroEnum::Ino)
-			{
-				_isAI = true;
-				_isControlled = false;
-				doAI();
-
-				getGameLayer()->currentPlayer = _controller;
-				getGameLayer()->getHudLayer()->updateSkillButtons();
-			}
+			// Pengendali adalah pemain (Ino atau alias-nya): AI hero ini dinyalakan lagi dan kendali kembali ke pengendali.
+			unschedule(schedule_selector(CharacterBase::setAI));
+			_isAI = true;
+			_isControlled = false;
+			doAI();
 
 			getGameLayer()->controlChar = nullptr;
+			getGameLayer()->currentPlayer = _controller;
+			getGameLayer()->getHudLayer()->updateSkillButtons();
 		}
 
 		changeGroup();
 
 		if (isPlayer())
 		{
+			unschedule(schedule_selector(CharacterBase::setAI));
 			_isAI = false;
 			getGameLayer()->getHudLayer()->_isAllButtonLocked = false;
 		}
