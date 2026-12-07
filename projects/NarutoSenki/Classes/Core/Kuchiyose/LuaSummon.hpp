@@ -12,7 +12,7 @@
  * Perilaku:
  *   - cari musuh sesuai target / untarget dan Area dari definisi #Clone
  *   - ada musuh   -> dekati lalu nattack (skill otomatis ditangani SummonSystem::tick lewat Attack = ...)
- *   - tidak ada   -> ikuti owner selama Area bukan Free; dengan Stride -> stepOn (maju seperti Kurama)
+ *   - tidak ada   -> ikuti owner selama Area bukan Free; dengan Stride -> stepOn (maju seperti Kurama) sampai batas Area dari owner lalu kembali (seperti Akamaru)
  */
 class LuaSummon : public Hero
 {
@@ -21,8 +21,17 @@ class LuaSummon : public Hero
 		const SummonDef *def = _luaDef;
 		const bool free = def && def->isFree();
 		const bool stride = def && def->stride;
-		const bool useMaster = _master && !free && !stride;
+		// Stride tanpa Area (atau Area = Free) -> maju tanpa batas. Stride + Area -> maju sampai batas Area dari owner lalu kembali (seperti Akamaru).
+		const bool leashed = stride && _master && def->hasArea();
+		const bool useMaster = _master && !free && (!stride || leashed);
 		const int range = def ? (free ? 288 : def->radius() + 32) : 256;
+
+		// Stride + Area (seperti Akamaru): terlalu jauh dari owner -> kembali dulu, bahkan saat ada musuh.
+		if (leashed && isFreeState() && std::abs((_master->getPosition() - getPosition()).x) > (float)def->radius() + 16)
+		{
+			walk(getDirByMoveTo(_master));
+			return;
+		}
 
 		_mainTarget = nullptr;
 		if (!findHero(range, useMaster))
@@ -47,10 +56,17 @@ class LuaSummon : public Hero
 		}
 
 		// Stride: tanpa musuh, maju menyusuri lane (sama seperti AI Kurama), tidak mengikuti owner.
+		// Jika Area diatur, perilakunya seperti Akamaru: maju sampai batas Area dari owner, lalu kembali
+		// ke owner, lalu maju lagi.
 		if (stride)
 		{
 			if (isFreeState())
-				stepOn();
+			{
+				if (leashed && std::abs((_master->getPosition() - getPosition()).x) > (float)def->radius())
+					walk(getDirByMoveTo(_master));
+				else
+					stepOn();
+			}
 			return;
 		}
 

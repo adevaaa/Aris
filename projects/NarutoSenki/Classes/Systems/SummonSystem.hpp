@@ -214,8 +214,11 @@ public:
 
 		if (def.hasArea())
 		{
-			// Stride: radius diukur dari clone sendiri (clone berjalan maju), selain itu dari owner.
-			CharacterBase *center = def.stride ? self : self->getMaster();
+			// Area diukur dari owner (juga untuk Stride, agar clone tidak maju tanpa batas);
+			// tanpa owner jatuh ke clone sendiri.
+			CharacterBase *center = self->getMaster();
+			if (!center)
+				center = self;
 			if (center && std::abs(t->getPositionX() - center->getPositionX()) > def.radius() + 32)
 				return false;
 		}

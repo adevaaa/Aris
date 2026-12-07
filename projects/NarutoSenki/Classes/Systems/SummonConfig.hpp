@@ -28,7 +28,7 @@
  *   #Clone              pemilik = { UnitYangDipanggil, Id = n, ... }  (lihat AiCompat.lua)
  *     Zetsu = { WhiteZetsu, Id = 0, Area = 3, Stride, untarget = clone, setMonAttack = 1 = skill01,
  *               lock = skill01, unlock = skill02, closing = dead }
- *     Stride = tanpa musuh clone berjalan maju (stepOn) seperti Kurama, tidak mengikuti owner
+ *     Stride = tanpa musuh clone berjalan maju (stepOn) seperti Kurama; dengan Area, bolak-balik di sekitar owner seperti Akamaru
  */
 
 enum class SummonKind : uint8_t
@@ -73,7 +73,7 @@ struct SummonDef
 	bool lockAll = false;	 // Skills = Lock
 
 	// Stride: tanpa musuh, clone berjalan maju menyusuri lane (stepOn, seperti Kurama), bukan mengikuti owner.
-	// Dengan Stride, Area diukur dari posisi clone sendiri (radius deteksi), bukan dari owner.
+	// Dengan Stride + Area, clone bolak-balik seperti Akamaru: maju sampai batas Area (dari owner), kembali, maju lagi.
 	bool stride = false;
 
 	// Radius area (piksel) dari owner. Area 0 sangat kecil (Parents), 1 dekat (Saso),
