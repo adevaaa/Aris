@@ -214,8 +214,9 @@ public:
 
 		if (def.hasArea())
 		{
-			CharacterBase *owner = self->getMaster();
-			if (owner && std::abs(t->getPositionX() - owner->getPositionX()) > def.radius() + 32)
+			// Stride: radius diukur dari clone sendiri (clone berjalan maju), selain itu dari owner.
+			CharacterBase *center = def.stride ? self : self->getMaster();
+			if (center && std::abs(t->getPositionX() - center->getPositionX()) > def.radius() + 32)
 				return false;
 		}
 		return true;

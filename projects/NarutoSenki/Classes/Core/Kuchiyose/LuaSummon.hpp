@@ -12,7 +12,7 @@
  * Perilaku:
  *   - cari musuh sesuai target / untarget dan Area dari definisi #Clone
  *   - ada musuh   -> dekati lalu nattack (skill otomatis ditangani SummonSystem::tick lewat Attack = ...)
- *   - tidak ada   -> ikuti owner selama Area bukan Free
+ *   - tidak ada   -> ikuti owner selama Area bukan Free; dengan Stride -> stepOn (maju seperti Kurama)
  */
 class LuaSummon : public Hero
 {
@@ -20,7 +20,8 @@ class LuaSummon : public Hero
 	{
 		const SummonDef *def = _luaDef;
 		const bool free = def && def->isFree();
-		const bool useMaster = _master && !free;
+		const bool stride = def && def->stride;
+		const bool useMaster = _master && !free && !stride;
 		const int range = def ? (free ? 288 : def->radius() + 32) : 256;
 
 		_mainTarget = nullptr;
@@ -42,6 +43,14 @@ class LuaSummon : public Hero
 				changeSide(sp);
 				attack(NAttack);
 			}
+			return;
+		}
+
+		// Stride: tanpa musuh, maju menyusuri lane (sama seperti AI Kurama), tidak mengikuti owner.
+		if (stride)
+		{
+			if (isFreeState())
+				stepOn();
 			return;
 		}
 

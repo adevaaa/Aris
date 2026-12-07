@@ -26,6 +26,9 @@
  *   Ashura
  *
  *   #Clone              pemilik = { UnitYangDipanggil, Id = n, ... }  (lihat AiCompat.lua)
+ *     Zetsu = { WhiteZetsu, Id = 0, Area = 3, Stride, untarget = clone, setMonAttack = 1 = skill01,
+ *               lock = skill01, unlock = skill02, closing = dead }
+ *     Stride = tanpa musuh clone berjalan maju (stepOn) seperti Kurama, tidak mengikuti owner
  */
 
 enum class SummonKind : uint8_t
@@ -68,6 +71,10 @@ struct SummonDef
 	std::vector<int> lock;	 // skill owner terkunci selama clone hidup
 	std::vector<int> unlock; // skill owner terkunci tanpa clone, terbuka saat clone hidup
 	bool lockAll = false;	 // Skills = Lock
+
+	// Stride: tanpa musuh, clone berjalan maju menyusuri lane (stepOn, seperti Kurama), bukan mengikuti owner.
+	// Dengan Stride, Area diukur dari posisi clone sendiri (radius deteksi), bukan dari owner.
+	bool stride = false;
 
 	// Radius area (piksel) dari owner. Area 0 sangat kecil (Parents), 1 dekat (Saso),
 	// 2 sedang (Sanshouuo), 3 luas (Karasu/Akamaru), >3 melebar lagi. Free/default -> 288 (= kAttackRange).
@@ -293,6 +300,12 @@ private:
 			auto eq = seg.find('=');
 			if (eq == std::string::npos)
 			{
+				// kata kunci tanpa nilai: "Stride" (jangan disambung ke daftar kunci sebelumnya)
+				if (lower(unquote(seg)) == "stride")
+				{
+					items.push_back({"stride", "true"});
+					return;
+				}
 				if (items.empty())
 					items.push_back({"", unquote(seg)}); // nama unit
 				else
@@ -367,6 +380,11 @@ private:
 				def.unlock = parseSkillList(v);
 			else if (k == "skills")
 				def.lockAll = lower(unquote(v)) == "lock";
+			else if (k == "stride")
+			{
+				std::string t = lower(unquote(v));
+				def.stride = !(t == "false" || t == "0" || t == "no" || t == "off");
+			}
 			else
 				CCLOG("[AiCompat] Clone %s: kunci '%s' tidak dikenal, dilewati", owner.c_str(), k.c_str());
 		}
@@ -377,7 +395,7 @@ private:
 			return;
 		}
 		defs()[owner].push_back(def);
-		CCLOG("[AiCompat] Clone %s -> %s (Id %d, closing %s, area %d)", owner.c_str(), def.unit.c_str(), def.id,
-			  def.closing == SummonClosing::Dead ? "dead" : "timer", def.area);
+		CCLOG("[AiCompat] Clone %s -> %s (Id %d, closing %s, area %d, stride %d)", owner.c_str(), def.unit.c_str(), def.id,
+			  def.closing == SummonClosing::Dead ? "dead" : "timer", def.area, (int)def.stride);
 	}
 };
