@@ -73,7 +73,7 @@ void GameOver::listResult()
 
 	auto currPlayer = getGameLayer()->currentPlayer;
 	// #Assets: <Nama>_half boleh dialias / digeser / diskala
-	Vec2 halfOffset = Vec2::ZERO;
+	Vec2 halfOffset = Vec2(0, 0);
 	auto half = AiCompat::createAssetSprite(format("{}_half", currPlayer->getName()), &halfOffset);
 	if (!half)
 		half = Sprite::createWithSpriteFrameName(format("{}_half.png", currPlayer->getName()).c_str());
