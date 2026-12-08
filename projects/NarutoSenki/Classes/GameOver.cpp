@@ -2,6 +2,7 @@
 #include "GameLayer.h"
 #include "Core/Hero.hpp"
 #include "GameMode/GameModeImpl.h"
+#include "Systems/AiCompat.hpp"
 
 GameOver::GameOver()
 {
@@ -71,7 +72,11 @@ void GameOver::listResult()
 		SimpleAudioEngine::sharedEngine()->playEffect("Audio/Menu/battle_over.ogg");
 
 	auto currPlayer = getGameLayer()->currentPlayer;
-	auto half = Sprite::createWithSpriteFrameName(format("{}_half.png", currPlayer->getName()).c_str());
+	// #Assets: <Nama>_half boleh dialias / digeser / diskala
+	Vec2 halfOffset = Vec2::ZERO;
+	auto half = AiCompat::createAssetSprite(format("{}_half", currPlayer->getName()), &halfOffset);
+	if (!half)
+		half = Sprite::createWithSpriteFrameName(format("{}_half.png", currPlayer->getName()).c_str());
 
 	if (currPlayer->getName() == HeroEnum::Konan ||
 		currPlayer->getName() == HeroEnum::Karin ||
@@ -94,7 +99,7 @@ void GameOver::listResult()
 	}
 
 	half->setAnchorPoint(Vec2(0, 0));
-	half->setPosition(Vec2(winSize.width / 2 + result_bg->getContentSize().width / 2 - half->getContentSize().width, result_bg->getPositionY() - result_bg->getContentSize().height / 2 + 9));
+	half->setPosition(Vec2(winSize.width / 2 + result_bg->getContentSize().width / 2 - half->getContentSize().width + halfOffset.x, result_bg->getPositionY() - result_bg->getContentSize().height / 2 + 9 + halfOffset.y));
 	addChild(half, 5);
 
 	auto list_bg = Sprite::createWithSpriteFrameName("list_bg.png");
@@ -180,7 +185,10 @@ void GameOver::listResult()
 			hero->changeGroup();
 		}
 
-		auto avator_small = Sprite::createWithSpriteFrameName(format("{}_small.png", hero->getName()).c_str());
+		// #Assets: <Nama>_small (ikon kecil hasil) boleh dialias / diskala; offset dilewati karena posisinya dihitung per baris
+		auto avator_small = AiCompat::createAssetSprite(format("{}_small", hero->getName()));
+		if (!avator_small)
+			avator_small = Sprite::createWithSpriteFrameName(format("{}_small.png", hero->getName()).c_str());
 		avator_small->setAnchorPoint(Vec2(0, 0));
 
 		uint32_t realKillNum = hero->getKillNum();

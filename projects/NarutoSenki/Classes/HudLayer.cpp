@@ -2,6 +2,7 @@
 #include "GameLayer.h"
 #include "HudLayer.h"
 #include "MyUtils/CCShake.h"
+#include "Systems/AiCompat.hpp"
 
 MiniIcon::MiniIcon()
 {
@@ -171,7 +172,10 @@ void HudLayer::JoyStickUpdate(Vec2 direction)
 
 void HudLayer::initGearButton(const string &charName)
 {
-	gearMenuSprite = MenuItemSprite::create(Sprite::createWithSpriteFrameName(format("{}_avator.png", charName).c_str()), nullptr, nullptr, this, menu_selector(HudLayer::gearButtonClick));
+	// #Assets: <Nama>_avator boleh dialias / digeser / diskala
+	Vec2 avatorOffset = Vec2::ZERO;
+	Sprite *avatorSprite = AiCompat::createAssetSprite(charName + "_avator", &avatorOffset);
+	gearMenuSprite = avatorSprite ? MenuItemSprite::create(avatorSprite, nullptr, nullptr, this, menu_selector(HudLayer::gearButtonClick)) : nullptr;
 	if (gearMenuSprite == nullptr)
 	{
 		CCLOGERROR("Not found %s avator sprite", charName.c_str());
@@ -182,7 +186,7 @@ void HudLayer::initGearButton(const string &charName)
 		gearMenu->removeFromParent();
 	gearMenuSprite->setAnchorPoint(Vec2(0, 0));
 	gearMenu = Menu::create(gearMenuSprite, nullptr);
-	gearMenu->setPosition(Vec2(0, winSize.height - gearMenuSprite->getContentSize().height));
+	gearMenu->setPosition(Vec2(avatorOffset.x, winSize.height - gearMenuSprite->getContentSize().height + avatorOffset.y));
 	gearMenu->setTouchPriority(10);
 	addChild(gearMenu, 100);
 }
@@ -343,27 +347,27 @@ void HudLayer::initHeroInterface()
 
 	// init SKIll Button
 
-	skill1Button = ActionButton::create(currCharName + "_skill1.png");
+	skill1Button = ActionButton::create(AiCompat::assetFrame(currCharName + "_skill1"));
 	skill1Button->setDelegate(this);
 	skill1Button->setABType(SKILL1);
 	addUIButton(skill1Button);
 
-	skill2Button = ActionButton::create(currCharName + "_skill2.png");
+	skill2Button = ActionButton::create(AiCompat::assetFrame(currCharName + "_skill2"));
 	skill2Button->setDelegate(this);
 	skill2Button->setABType(SKILL2);
 	addUIButton(skill2Button);
 
-	skill3Button = ActionButton::create(currCharName + "_skill3.png");
+	skill3Button = ActionButton::create(AiCompat::assetFrame(currCharName + "_skill3"));
 	skill3Button->setDelegate(this);
 	skill3Button->setABType(SKILL3);
 	addUIButton(skill3Button);
 
-	skill4Button = ActionButton::create(currCharName + "_skill4.png");
+	skill4Button = ActionButton::create(AiCompat::assetFrame(currCharName + "_skill4"));
 	skill4Button->setDelegate(this);
 	skill4Button->setABType(OUGIS1);
 	addUIButton(skill4Button);
 
-	skill5Button = ActionButton::create(currCharName + "_skill5.png");
+	skill5Button = ActionButton::create(AiCompat::assetFrame(currCharName + "_skill5"));
 	skill5Button->setDelegate(this);
 	skill5Button->setABType(OUGIS2);
 	addUIButton(skill5Button);
@@ -1278,18 +1282,22 @@ void HudLayer::setOugis(const string &name, Group group)
 
 		ougisLayer->addChild(CutLineUP);
 
-		Sprite *CutIn = Sprite::createWithSpriteFrameName(format("{}_CutIn.png", name).c_str());
+		// #Assets: <Nama>_CutIn boleh dialias / digeser / diskala
+		Vec2 cutOffset = Vec2::ZERO;
+		Sprite *CutIn = AiCompat::createAssetSprite(format("{}_CutIn", name), &cutOffset);
+		if (!CutIn)
+			CutIn = Sprite::createWithSpriteFrameName(format("{}_CutIn.png", name).c_str());
 		if (isKonohaGroup)
 		{
 			CutIn->setAnchorPoint(Vec2(0, 0));
-			CutIn->setPosition(Vec2(-200, 10));
-			CutIn->runAction(MoveTo::create(0.3f, Vec2(0, 10)));
+			CutIn->setPosition(Vec2(-200 + cutOffset.x, 10 + cutOffset.y));
+			CutIn->runAction(MoveTo::create(0.3f, Vec2(0 + cutOffset.x, 10 + cutOffset.y)));
 		}
 		else
 		{
 			CutIn->setAnchorPoint(Vec2(1, 0));
-			CutIn->setPosition(Vec2(winSize.width + 200, winSize.height / 2 + 10 - CutBg->getContentSize().height / 2));
-			CutIn->runAction(MoveTo::create(0.3f, Vec2(winSize.width, winSize.height / 2 + 10 - CutBg->getContentSize().height / 2)));
+			CutIn->setPosition(Vec2(winSize.width + 200 + cutOffset.x, winSize.height / 2 + 10 - CutBg->getContentSize().height / 2 + cutOffset.y));
+			CutIn->runAction(MoveTo::create(0.3f, Vec2(winSize.width + cutOffset.x, winSize.height / 2 + 10 - CutBg->getContentSize().height / 2 + cutOffset.y)));
 		}
 		ougisLayer->addChild(CutIn);
 
@@ -1365,15 +1373,22 @@ void HudLayer::updateSkillButtons()
 		return;
 
 	// update avator
-	auto avator = Sprite::createWithSpriteFrameName((charName + "_avator.png").c_str());
+	Vec2 avatorOffset = Vec2::ZERO;
+	auto avator = AiCompat::createAssetSprite(charName + "_avator", &avatorOffset);
 	if (avator)
+	{
 		gearMenuSprite->setNormalImage(avator);
+		if (AiCompat::asset(charName + "_avator").aliased && gearMenu)
+			gearMenu->setPosition(Vec2(avatorOffset.x, winSize.height - gearMenuSprite->getContentSize().height + avatorOffset.y));
+	}
 
 	auto cache = SpriteFrameCache::sharedSpriteFrameCache();
 	SpriteFrame *frame;
 
 #define updateButtonInfo(index)                                                    \
-	frame = cache->spriteFrameByName((charName + "_skill" #index ".png").c_str()); \
+	frame = cache->spriteFrameByName(AiCompat::assetFrame(charName + "_skill" #index).c_str()); \
+	if (!frame)                                                                    \
+		frame = cache->spriteFrameByName((charName + "_skill" #index ".png").c_str()); \
 	if (skill##index##Button)                                                      \
 	{                                                                              \
 		if (frame != nullptr)                                                      \
@@ -1383,7 +1398,9 @@ void HudLayer::updateSkillButtons()
 	}
 
 #define updateOugiButtonInfo(index)                                                \
-	frame = cache->spriteFrameByName((charName + "_skill" #index ".png").c_str()); \
+	frame = cache->spriteFrameByName(AiCompat::assetFrame(charName + "_skill" #index).c_str()); \
+	if (!frame)                                                                    \
+		frame = cache->spriteFrameByName((charName + "_skill" #index ".png").c_str()); \
 	if (skill##index##Button)                                                      \
 	{                                                                              \
 		if (frame != nullptr)                                                      \

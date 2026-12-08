@@ -445,7 +445,10 @@ private:
 		if (!btn)
 			return;
 		const string name = format("{}_skill{}{}.png", c->getName(), slot, alternate ? "_1" : "");
-		SpriteFrame *frame = SpriteFrameCache::sharedSpriteFrameCache()->spriteFrameByName(name.c_str());
+		// #Assets: ikon bisa dialias (mis. Guy_skill5 = Asuma_skill4, Guy_skill5_1 = ...)
+		SpriteFrame *frame = SpriteFrameCache::sharedSpriteFrameCache()->spriteFrameByName(AiCompat::assetFrame(name.substr(0, name.size() - 4)).c_str());
+		if (!frame)
+			frame = SpriteFrameCache::sharedSpriteFrameCache()->spriteFrameByName(name.c_str());
 		if (frame)
 			hud->setButtonFrame(btn, frame);
 		else

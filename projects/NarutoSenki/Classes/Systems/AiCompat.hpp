@@ -32,6 +32,13 @@
  *   Madara = Ino
  *   Konohamaru = {Hiruzen, Skill1 = Tobi, skill2 = Kimimaro}
  *
+ *   #Assets
+ *   Guy_avator = offset{15,0}
+ *   Guy_skill5 = Asuma_skill4
+ *   Guy_CutIn = {Guy_half, offset{10,0}, scale{0.5}}
+ *   Jirobo_skill4,Kurenai_skill3 = Asuma_skill2
+ *
+ * -> AiCompat::asset("Guy_skill5").frame == "Asuma_skill4"
  * -> AiCompat::resolveMon("Chibaku") == "JibakuEX"
  * -> AiCompat::mainChars() == {"Asuma", "Chiyo", "Choji"}
  *   #Traps
@@ -369,6 +376,79 @@ public:
 		return true;
 	}
 
+	// ---- Aset UI (#Assets) ----
+	// Kunci = nama frame tanpa ".png" (mis. "Guy_skill5", "Guy_avator", "Guy_CutIn", "Guy_half").
+	struct AssetInfo
+	{
+		std::string frame;	// nama frame (tanpa .png) yang dipakai; = kunci jika tidak ada alias / sumber tidak ada
+		float offsetX = 0;	// geser posisi (piksel)
+		float offsetY = 0;
+		float scale = 1.f;	// pengali skala
+		bool aliased = false; // true jika ada entri di #Assets untuk kunci ini
+	};
+
+	static AssetInfo asset(const std::string &key)
+	{
+		ensureLoaded();
+		AssetInfo info;
+		info.frame = key;
+		auto &map = rawAssetMap();
+		auto it = map.find(key);
+		if (it == map.end())
+			return info;
+
+		info.aliased = true;
+		info.offsetX = it->second.offsetX;
+		info.offsetY = it->second.offsetY;
+		info.scale = it->second.scale;
+
+		if (!it->second.src.empty())
+		{
+			// Ikuti rantai sumber (A = B, B = C) dengan batas kedalaman.
+			std::string cur = it->second.src;
+			for (int depth = 0; depth < 8; ++depth)
+			{
+				auto next = map.find(cur);
+				if (next == map.end() || next->second.src.empty() || next->second.src == cur)
+					break;
+				cur = next->second.src;
+			}
+			if (SpriteFrameCache::sharedSpriteFrameCache()->spriteFrameByName((cur + ".png").c_str()))
+				info.frame = cur;
+			else
+				CCLOG("[AiCompat] Assets %s -> %s.png tidak ditemukan, gambar asli dipakai", key.c_str(), cur.c_str());
+		}
+		return info;
+	}
+
+	// Nama frame lengkap ("Asuma_skill4.png") untuk kunci aset.
+	static std::string assetFrame(const std::string &key)
+	{
+		return asset(key).frame + ".png";
+	}
+
+	// Buat sprite dari kunci aset: frame sumber + skala sudah dipasang. `offset` (opsional) diisi geseran yang
+	// harus ditambahkan pemanggil ke posisi akhir sprite. Mengembalikan nullptr jika frame tidak ada.
+	static Sprite *createAssetSprite(const std::string &key, Vec2 *offset = nullptr)
+	{
+		AssetInfo info = asset(key);
+		auto cache = SpriteFrameCache::sharedSpriteFrameCache();
+		std::string name = info.frame + ".png";
+		if (!cache->spriteFrameByName(name.c_str()))
+			name = key + ".png";
+		auto frame = cache->spriteFrameByName(name.c_str());
+		if (!frame)
+			return nullptr;
+		Sprite *sprite = Sprite::createWithSpriteFrame(frame);
+		if (!sprite)
+			return nullptr;
+		if (info.scale != 1.f)
+			sprite->setScale(info.scale);
+		if (offset)
+			*offset = Vec2(info.offsetX, info.offsetY);
+		return sprite;
+	}
+
 	// Daftar nama dari section #MainChar (urutan sesuai file, tanpa duplikat).
 	// Kosong jika section tidak ada.
 	static const std::vector<std::string> &mainChars()
@@ -642,6 +722,144 @@ private:
 	{
 		static std::unordered_map<std::string, std::vector<std::pair<std::string, std::string>>> map;
 		return map;
+	}
+
+	struct AssetEntry
+	{
+		std::string src;
+		float offsetX = 0;
+		float offsetY = 0;
+		float scale = 1.f;
+	};
+
+	static std::unordered_map<std::string, AssetEntry> &rawAssetMap()
+	{
+		static std::unordered_map<std::string, AssetEntry> map;
+		return map;
+	}
+
+	static int braceDepth(const std::string &s)
+	{
+		int d = 0;
+		for (char c : s)
+		{
+			if (c == '{' || c == '(' || c == '[')
+				d++;
+			else if (c == '}' || c == ')' || c == ']')
+				d--;
+		}
+		return d;
+	}
+
+	// Pecah `s` pada koma yang berada di kedalaman 0 (koma di dalam offset{15,0} tidak memecah).
+	static std::vector<std::string> splitTopLevel(const std::string &s)
+	{
+		std::vector<std::string> out;
+		std::string cur;
+		int d = 0;
+		for (char c : s)
+		{
+			if (c == '{' || c == '(' || c == '[')
+				d++;
+			else if (c == '}' || c == ')' || c == ']')
+				d--;
+			if (c == ',' && d == 0)
+			{
+				out.push_back(cur);
+				cur.clear();
+			}
+			else
+				cur += c;
+		}
+		out.push_back(cur);
+		return out;
+	}
+
+	// Ambil angka di dalam kurung setelah kata kunci: "offset{15,0}" -> {15, 0}; "scale{0.5}" -> {0.5}.
+	static std::vector<float> bracketNumbers(const std::string &tok)
+	{
+		std::vector<float> nums;
+		auto b = tok.find_first_of("{([");
+		if (b == std::string::npos)
+			return nums;
+		auto e = tok.find_last_of("})]");
+		std::string inner = tok.substr(b + 1, (e == std::string::npos || e <= b) ? std::string::npos : e - b - 1);
+		for (auto &part : splitTopLevel(inner))
+		{
+			std::string t = trim(part);
+			if (t.empty())
+				continue;
+			char *end = nullptr;
+			float v = strtof(t.c_str(), &end);
+			if (end == t.c_str())
+				return {};
+			nums.push_back(v);
+		}
+		return nums;
+	}
+
+	// Satu entri #Assets (sudah utuh, tanpa pemisah baris):
+	//   Guy_avator = offset{15,0}
+	//   Guy_skill5 = Asuma_skill4
+	//   Guy_CutIn = {Guy_half, offset{10,0}, scale{0.5}}
+	//   Jirobo_skill4,Kurenai_skill3 = Asuma_skill2
+	static void parseAssetEntry(const std::string &text)
+	{
+		auto eq = text.find('=');
+		if (eq == std::string::npos)
+			return;
+		std::string rhs = trim(text.substr(eq + 1));
+		if (rhs.size() >= 2 && rhs.front() == '{' && rhs.back() == '}')
+			rhs = trim(rhs.substr(1, rhs.size() - 2));
+		if (rhs.empty())
+			return;
+
+		AssetEntry entry;
+		for (auto &raw : splitTopLevel(rhs))
+		{
+			std::string tok = trim(raw);
+			if (tok.empty())
+				continue;
+			std::string low = lower(tok);
+			if (low.compare(0, 6, "offset") == 0)
+			{
+				auto n = bracketNumbers(tok);
+				if (n.size() == 2)
+				{
+					entry.offsetX = n[0];
+					entry.offsetY = n[1];
+				}
+				else
+					CCLOG("[AiCompat] Assets: offset harus offset{x,y}: %s", tok.c_str());
+			}
+			else if (low.compare(0, 5, "scale") == 0)
+			{
+				auto n = bracketNumbers(tok);
+				if (n.size() == 1 && n[0] > 0)
+					entry.scale = n[0];
+				else
+					CCLOG("[AiCompat] Assets: scale harus scale{angka > 0}: %s", tok.c_str());
+			}
+			else
+			{
+				std::string src = unquote(tok);
+				if (src.size() > 4 && lower(src.substr(src.size() - 4)) == ".png")
+					src.resize(src.size() - 4);
+				entry.src = src;
+			}
+		}
+
+		for (auto &raw : splitTopLevel(text.substr(0, eq)))
+		{
+			std::string name = unquote(raw);
+			if (name.size() > 4 && lower(name.substr(name.size() - 4)) == ".png")
+				name.resize(name.size() - 4);
+			if (name.empty())
+				continue;
+			rawAssetMap()[name] = entry;
+			CCLOG("[AiCompat] Assets %s -> %s offset(%g,%g) scale %g", name.c_str(),
+				  entry.src.empty() ? "(sendiri)" : entry.src.c_str(), entry.offsetX, entry.offsetY, entry.scale);
+		}
 	}
 
 	static bool isCharSection(const std::string &section)
@@ -1035,8 +1253,10 @@ private:
 		std::string loadText;	 // isi section #Load/UnloadChar (diurai setelah selesai membaca)
 		std::string cloneText;	 // isi section #Clone (diurai setelah selesai membaca)
 		std::string buffText;	 // isi section #Buff (diurai setelah selesai membaca)
+		std::string assetPending; // entri #Assets yang kurung { } -nya belum ditutup (lanjut di baris berikut)
 		std::string currentChar; // karakter terakhir di section #Char
 		currentGroup().clear();
+		rawAssetMap().clear();
 		bool inBrace = false;	 // sedang di dalam { ... } yang belum ditutup
 		size_t pos = 0;
 		while (pos <= text.size())
@@ -1125,6 +1345,16 @@ private:
 			{
 				cloneText += line;
 				cloneText += '\n';
+				continue;
+			}
+
+			if (section == "assets" || section == "asset")
+			{
+				assetPending += (assetPending.empty() ? "" : " ") + line;
+				if (braceDepth(assetPending) > 0)
+					continue;
+				parseAssetEntry(assetPending);
+				assetPending.clear();
 				continue;
 			}
 
