@@ -173,7 +173,7 @@ void HudLayer::JoyStickUpdate(Vec2 direction)
 void HudLayer::initGearButton(const string &charName)
 {
 	// #Assets: <Nama>_avator boleh dialias / digeser / diskala
-	Vec2 avatorOffset = Vec2::ZERO;
+	Vec2 avatorOffset = Vec2(0, 0);
 	Sprite *avatorSprite = AiCompat::createAssetSprite(charName + "_avator", &avatorOffset);
 	gearMenuSprite = avatorSprite ? MenuItemSprite::create(avatorSprite, nullptr, nullptr, this, menu_selector(HudLayer::gearButtonClick)) : nullptr;
 	if (gearMenuSprite == nullptr)
@@ -1283,7 +1283,7 @@ void HudLayer::setOugis(const string &name, Group group)
 		ougisLayer->addChild(CutLineUP);
 
 		// #Assets: <Nama>_CutIn boleh dialias / digeser / diskala
-		Vec2 cutOffset = Vec2::ZERO;
+		Vec2 cutOffset = Vec2(0, 0);
 		Sprite *CutIn = AiCompat::createAssetSprite(format("{}_CutIn", name), &cutOffset);
 		if (!CutIn)
 			CutIn = Sprite::createWithSpriteFrameName(format("{}_CutIn.png", name).c_str());
@@ -1373,7 +1373,7 @@ void HudLayer::updateSkillButtons()
 		return;
 
 	// update avator
-	Vec2 avatorOffset = Vec2::ZERO;
+	Vec2 avatorOffset = Vec2(0, 0);
 	auto avator = AiCompat::createAssetSprite(charName + "_avator", &avatorOffset);
 	if (avator)
 	{
