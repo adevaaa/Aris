@@ -63,6 +63,8 @@ public:
 	PROP_PTR(Action, _freezeAction, FreezeAction);
 	PROP(HudLayer *, _delegate, Delegate);
 	void beganAnimation(bool isLock = false);
+	// Pasang sisa cooldown (ms) dari hero lain: hitungan mundur + lingkaran gelap lanjut dari sisa waktu; 0 = hapus.
+	void setRemainingCooldown(uint32_t ms);
 	void updateCDLabel(float dt);
 
 	static ActionButton *create(const string &szImage);

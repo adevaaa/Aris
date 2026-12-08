@@ -142,6 +142,8 @@ public:
 	void initSkillButtons();
 	void setSkillButtons(bool isVisable);
 	void updateSkillButtons();
+	// Tombol skill01..03 menampilkan sisa cooldown asli milik currentPlayer (bukan cooldown tombol sebelumnya).
+	void syncSkillCooldowns();
 	void updateSpecialSkillButtons();
 	// Tombol HUD memakai SpriteBatchNode bertekstur UI.png; sprite dengan tekstur lain (PNG lepas di Aris/UI) tidak
 	// bisa tinggal di dalamnya (tampil sebagai potongan UI.png). Dua fungsi ini memindahkan tombol ke layer jika perlu.

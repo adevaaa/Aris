@@ -246,6 +246,36 @@ void ActionButton::beganAnimation(bool isLock)
 	}
 }
 
+void ActionButton::setRemainingCooldown(uint32_t ms)
+{
+	if (!_delegate || _delegate->ougisLayer)
+		return;
+	if (_abType != SKILL1 && _abType != SKILL2 && _abType != SKILL3)
+		return;
+
+	reset(); // hentikan lingkaran, nolkan _timeCount, hapus label
+	if (ms == 0)
+		return;
+
+	setTimeCount(ms);
+	cdLabel = CCLabelBMFont::create(to_cstr((ms + 999) / 1000), Fonts::Default);
+#if (CC_TARGET_PLATFORM == CC_PLATFORM_LINUX || CC_TARGET_PLATFORM == CC_PLATFORM_WIN32 || CC_TARGET_PLATFORM == CC_PLATFORM_MAC)
+	cdLabel->setScale(0.3f);
+	cdLabel->setPosition(Vec2(getPositionX() + getContentSize().width * getScale() / 2,
+							  getPositionY() + getContentSize().height * getScale() / 2));
+#else
+	cdLabel->setScale(0.4f);
+	cdLabel->setPosition(Vec2(getPositionX() + getContentSize().width / 2,
+							  getPositionY() + getContentSize().height / 2));
+#endif
+	_delegate->addChild(cdLabel, 200);
+	applyHidden();
+	schedule(schedule_selector(ActionButton::updateCDLabel), 1.0f);
+
+	if (!_isLock)
+		resumeCooldownMark();
+}
+
 void ActionButton::setGearType(GearType type)
 {
 	auto gearIcon = Sprite::createWithSpriteFrameName(format("gear_{:02d}.png", (int)type).c_str());

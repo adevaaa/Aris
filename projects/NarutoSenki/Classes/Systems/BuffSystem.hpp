@@ -7,7 +7,7 @@
 /**
  * BuffSystem
  *
- * setBuff dengan id bebas lewat section #Buff di lua/class/Characters.ini.
+ * setBuff dengan id bebas lewat section #Buff di lua/class/AiCompat.lua.
  *
  * Titik sambung ke kode lama:
  *   CharacterBase::setBuff            -> BuffSystem::apply          (nilai <e type="setBuff">id</e>)

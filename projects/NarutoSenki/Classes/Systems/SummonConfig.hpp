@@ -11,7 +11,7 @@
 /**
  * SummonConfig
  *
- * Data + parser untuk section Ai Summon di lua/class/Characters.ini.
+ * Data + parser untuk section Ai Summon di lua/class/AiCompat.lua.
  * File ini TIDAK memakai CharacterBase, jadi aman di-include dari AiCompat.hpp.
  * Logika saat game berjalan ada di Systems/SummonSystem.hpp.
  *

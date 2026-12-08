@@ -9,7 +9,7 @@
 /**
  * BuffConfig
  *
- * Data + parser untuk section #Buff di lua/class/Characters.ini (setBuff dengan id bebas).
+ * Data + parser untuk section #Buff di lua/class/AiCompat.lua (setBuff dengan id bebas).
  * Tanpa ketergantungan ke CharacterBase. Logika game ada di Systems/BuffSystem.hpp.
  *
  *   #Buff

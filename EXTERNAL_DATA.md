@@ -6,7 +6,7 @@ APK tidak membawa `Resources` dan `lua`. Letakkan satu arsip di HP:
 
 Isi zip:
 
-    lua/main.lua, lua/ui/..., lua/core/..., lua/class/ (termasuk Characters.ini, Tutorial.ini)   <- isi folder lua proyek
+    lua/main.lua, lua/ui/..., lua/core/..., lua/class/ (termasuk AiCompat.lua, Tutorial.ini)   <- isi folder lua proyek
     Maps/, Unit/, UI/, Audio/, Select/, ...                                                      <- isi folder Resources proyek (awalan "Resources/" boleh)
 
 Game membaca file langsung dari zip itu. TIDAK ada ekstrak ke /sdcard/Aris/ dan tidak ada folder yang dibuat di sana.

@@ -1399,6 +1399,19 @@ void HudLayer::updateSkillButtons()
 	updateSpecialSkillButtons();
 }
 
+void HudLayer::syncSkillCooldowns()
+{
+	auto player = getGameLayer()->currentPlayer;
+	if (!player)
+		return;
+	if (skill1Button)
+		skill1Button->setRemainingCooldown(player->getSkillCooldownRemainMs(1));
+	if (skill2Button)
+		skill2Button->setRemainingCooldown(player->getSkillCooldownRemainMs(2));
+	if (skill3Button)
+		skill3Button->setRemainingCooldown(player->getSkillCooldownRemainMs(3));
+}
+
 void HudLayer::addUIButton(ActionButton *button)
 {
 	if (!button)

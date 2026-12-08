@@ -19,7 +19,7 @@
  *
  * Susunan di dalam zip (awalan "Resources/" boleh ada):
  *
- *   lua/main.lua, lua/ui/..., lua/core/..., lua/class/ (termasuk Characters.ini, Tutorial.ini)
+ *   lua/main.lua, lua/ui/..., lua/core/..., lua/class/ (termasuk AiCompat.lua, Tutorial.ini)
  *   Maps/, Unit/, UI/, Audio/, Select/, Effects/, Fonts/, ...
  *
  * Cara kerja: CCFileUtilsAndroid membuka zip satu kali. Path relatif ("Maps/1.tmx", "lua/main.lua") dicari di
@@ -34,12 +34,12 @@
 class ArisFolder
 {
 public:
-	static constexpr const char *kConfigName = "Characters.ini";
+	static constexpr const char *kConfigName = "AiCompat.lua";
 	static constexpr const char *kTutorialName = "Tutorial.ini";
 	static constexpr const char *kArchiveName = "NarutoAris.zip"; // arsip Resources + lua
 	// Lokasi di dalam zip / APK. Harus lengkap dengan awalan "lua/": pencarian di arsip memakai path apa adanya
 	// (search path "assets/lua/" tidak cocok dengan nama entri zip), sama seperti "lua/main.lua".
-	static constexpr const char *kBundledConfig = "lua/class/Characters.ini";
+	static constexpr const char *kBundledConfig = "lua/class/AiCompat.lua";
 	static constexpr const char *kBundledTutorial = "lua/class/Tutorial.ini";
 
 	// Folder tempat NarutoAris.zip diletakkan.

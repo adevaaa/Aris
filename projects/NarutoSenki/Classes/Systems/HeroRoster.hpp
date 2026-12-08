@@ -12,7 +12,7 @@
  * getRandomHero*, dan seed CharRecord). Menggantikan pemakaian langsung kHeroList.
  *
  * Sumber:
- *   1. Section #MainChar di lua/class/Characters.ini
+ *   1. Section #MainChar di lua/class/AiCompat.lua
  *   2. Jika section kosong / tidak ada / semua nama tidak valid -> kHeroList (UnitDefines.h)
  *
  * Sebuah nama hanya masuk jika Resources/Unit/Ninja/<Nama>/<Nama>.xml ada,

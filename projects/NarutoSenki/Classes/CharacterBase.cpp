@@ -527,6 +527,7 @@ void CharacterBase::acceptAttack(Ref *object)
 									// Ino diam mengendalikan hero ini -> tombol skill hero yang dikendalikan terkunci. Buka kuncinya.
 									getGameLayer()->setSkillFinish(true);
 									getGameLayer()->getHudLayer()->updateSkillButtons();
+									getGameLayer()->getHudLayer()->syncSkillCooldowns();
 									idle();
 								}
 
@@ -4180,6 +4181,7 @@ void CharacterBase::sAttack(ABType type)
 			_isCanSkill1 = false;
 
 			scheduleOnce(schedule_selector(CharacterBase::enableSkill1), _sAttackCD1);
+			_skillReadyAt[0] = nowSeconds() + _sAttackCD1;
 			break;
 		case SKILL2:
 			if (_isCanSkill2)
@@ -4195,6 +4197,7 @@ void CharacterBase::sAttack(ABType type)
 			_isCanSkill2 = false;
 
 			scheduleOnce(schedule_selector(CharacterBase::enableSkill2), _sAttackCD2);
+			_skillReadyAt[1] = nowSeconds() + _sAttackCD2;
 
 			break;
 		case SKILL3:
@@ -4210,6 +4213,7 @@ void CharacterBase::sAttack(ABType type)
 			_isCanSkill3 = false;
 
 			scheduleOnce(schedule_selector(CharacterBase::enableSkill3), _sAttackCD3);
+			_skillReadyAt[2] = nowSeconds() + _sAttackCD3;
 			break;
 		default:
 			break;
@@ -4758,6 +4762,7 @@ void CharacterBase::dead()
 			getGameLayer()->controlChar = nullptr;
 			getGameLayer()->currentPlayer = _controller;
 			getGameLayer()->getHudLayer()->updateSkillButtons();
+			getGameLayer()->getHudLayer()->syncSkillCooldowns();
 		}
 
 		changeGroup();

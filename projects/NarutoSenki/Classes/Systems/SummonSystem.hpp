@@ -13,7 +13,7 @@
 /**
  * SummonSystem
  *
- * Logika Ai Summon saat game berjalan. Konfigurasi dibaca dari lua/class/Characters.ini
+ * Logika Ai Summon saat game berjalan. Konfigurasi dibaca dari lua/class/AiCompat.lua
  * (#Kugutsu / #Kuchiyose / #Ninja / #Clone), lihat SummonConfig.hpp.
  *
  * Titik sambung ke kode lama:

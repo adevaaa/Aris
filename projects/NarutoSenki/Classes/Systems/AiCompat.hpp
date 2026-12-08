@@ -13,7 +13,7 @@
 /**
  * AiCompat
  *
- * Membaca lua/class/Characters.ini (format teks dengan section '#')
+ * Membaca lua/class/AiCompat.lua (format teks dengan section '#')
  * dan menyediakan alias: nama mon -> nama AI (CloneAI) yang dipakai
  * oleh CharacterBase::setMon.
  *
@@ -59,7 +59,7 @@
 class AiCompat
 {
 public:
-	static constexpr const char *kFilePath = ArisFolder::kBundledConfig; // lua/class/Characters.ini (di zip / APK)
+	static constexpr const char *kFilePath = ArisFolder::kBundledConfig; // lua/class/AiCompat.lua (di zip / APK)
 
 	// Nama AI untuk monName. Jika tidak ada alias, mengembalikan monName itu sendiri.
 	static std::string resolveMon(const std::string &monName)
@@ -1013,7 +1013,7 @@ private:
 			return;
 		loaded() = true;
 
-		// Characters.ini dibaca dari lua/class/Characters.ini: di dalam NarutoAris.zip (dibaca langsung) atau, bila
+		// AiCompat.lua dibaca dari lua/class/AiCompat.lua: di dalam NarutoAris.zip (dibaca langsung) atau, bila
 		// zip tidak ada, dari salinan di APK.
 		ArisFolder::prepare();
 		std::string text;

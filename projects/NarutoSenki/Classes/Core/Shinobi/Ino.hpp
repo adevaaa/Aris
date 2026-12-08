@@ -205,6 +205,7 @@ class Ino : public Hero
 		{
 			gameLayer->currentPlayer = this;
 			gameLayer->getHudLayer()->updateSkillButtons();
+			gameLayer->getHudLayer()->syncSkillCooldowns();
 		}
 	}
 

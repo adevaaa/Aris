@@ -1,4 +1,5 @@
 #pragma once
+#include <chrono>
 #include "Core/Utils/Parser.hpp"
 #include "Data/UnitData.h"
 #include "Effect.h"
@@ -373,6 +374,23 @@ public:
 	bool				_isCanSkill1;
 	bool				_isCanSkill2;
 	bool				_isCanSkill3;
+
+	// Waktu (detik, steady clock) saat skill01..03 siap lagi; dicatat di sAttack(). Dipakai untuk menampilkan sisa
+	// cooldown di tombol HUD ketika hero ini dikendalikan (Shintenshin) atau pengendali kembali ke tubuhnya.
+	double				_skillReadyAt[3] = {0, 0, 0};
+	static double		nowSeconds()
+	{
+		return std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count();
+	}
+	// Sisa cooldown skill (1..3) dalam milidetik; 0 bila sudah siap.
+	uint32_t			getSkillCooldownRemainMs(int skill)
+	{
+		const bool ready = skill == 1 ? _isCanSkill1 : skill == 2 ? _isCanSkill2 : _isCanSkill3;
+		if (ready || skill < 1 || skill > 3)
+			return 0;
+		const double remain = _skillReadyAt[skill - 1] - nowSeconds();
+		return remain > 0 ? (uint32_t)(remain * 1000) : 0;
+	}
 	bool				_isCanItem1;
 	bool				_isCanOugis1;
 	bool				_isCanOugis2;
