@@ -106,6 +106,11 @@ public:
 			writeSkill(c, slot, type, value, rx, ry, cd);
 			setSkillAction(c, slot, c->createAnimation(a, 10, false, true));
 			setSkillIcon(c, slot, true);
+			if (def->noCd)
+			{
+				holdCooldown(c, snap, slot);
+				clearCooldown(c, slot, cd);
+			}
 		}
 
 		if (def->armored2)
@@ -189,6 +194,8 @@ public:
 			if (base)
 				setSkillAction(c, slot, c->createAnimation(base, 10, false, true));
 			setSkillIcon(c, slot, false);
+			if (def->noCd)
+				resumeCooldown(c, snap, slot); // CD asli lanjut dari sisa waktu sejak buff dipasang
 		}
 
 		c->_isArmored = snap.armored || def->armored2; // Armored2: menyala lagi setelah buff mati
@@ -430,6 +437,102 @@ private:
 			c->_sAttackCD5 = cd;
 			break;
 		}
+	}
+
+	// Tombol HUD pemain untuk slot 1..3 (slot 4/5 = ougis, cooldown-nya tidak disentuh).
+	static ActionButton *cdButton(CharacterBase *c, int slot)
+	{
+		auto layer = getGameLayer();
+		if (!c->isPlayer() || !layer || !layer->isHUDInit() || !layer->getHudLayer())
+			return nullptr;
+		auto hud = layer->getHudLayer();
+		switch (slot)
+		{
+		case 1:
+			return hud->skill1Button;
+		case 2:
+			return hud->skill2Button;
+		case 3:
+			return hud->skill3Button;
+		}
+		return nullptr;
+	}
+
+	// CDSkill: skill buff siap dipakai pertama kali tanpa CD (sisa CD lama dibuang); setelah dipakai CD dari XML berlaku.
+	static void clearCooldown(CharacterBase *c, int slot, uint32_t newCd)
+	{
+		switch (slot)
+		{
+		case 1:
+			c->unschedule(schedule_selector(CharacterBase::enableSkill1));
+			c->_isCanSkill1 = true;
+			break;
+		case 2:
+			c->unschedule(schedule_selector(CharacterBase::enableSkill2));
+			c->_isCanSkill2 = true;
+			break;
+		case 3:
+			c->unschedule(schedule_selector(CharacterBase::enableSkill3));
+			c->_isCanSkill3 = true;
+			break;
+		}
+		if (slot >= 1 && slot <= 3)
+			c->_skillReadyAt[slot - 1] = 0;
+		if (auto *btn = cdButton(c, slot))
+		{
+			btn->setCD(newCd * 1000); // CD skill buff (XML) berlaku mulai pemakaian pertama
+			btn->setRemainingCooldown(0);
+			btn->_isColdChanged = true;
+		}
+	}
+
+	// CDSkill (seperti Minato): CD asli skill mulai berjalan sejak buff dipasang, diam-diam selama buff.
+	// Bila skill pemicu sudah sedang CD, sisa CD itulah yang dipakai.
+	static void holdCooldown(CharacterBase *c, BuffSnapshot &snap, int slot)
+	{
+		if (slot < 1 || slot > 3)
+			return;
+		const double now = CharacterBase::nowSeconds();
+		const double remain = c->_skillReadyAt[slot - 1] - now;
+		snap.cdReadyAt[slot] = remain > 0 ? now + remain : now + snap.cd[slot];
+	}
+
+	// Buff selesai: CD asli lanjut dari sisa waktunya (bila sudah habis, skill langsung siap).
+	static void resumeCooldown(CharacterBase *c, const BuffSnapshot &snap, int slot)
+	{
+		auto *btn = cdButton(c, slot);
+		const uint32_t cd = slot == 1 ? c->_sAttackCD1 : slot == 2 ? c->_sAttackCD2 : c->_sAttackCD3;
+		if (btn)
+		{
+			btn->setCD(cd * 1000);
+			btn->_isColdChanged = true;
+		}
+		if (slot < 1 || slot > 3 || c->_state == State::DEAD)
+			return;
+		const double remain = snap.cdReadyAt[slot] - CharacterBase::nowSeconds();
+		if (remain <= 0)
+			return;
+		switch (slot)
+		{
+		case 1:
+			c->_isCanSkill1 = false;
+			c->unschedule(schedule_selector(CharacterBase::enableSkill1));
+			c->scheduleOnce(schedule_selector(CharacterBase::enableSkill1), (float)remain);
+			break;
+		case 2:
+			c->_isCanSkill2 = false;
+			c->unschedule(schedule_selector(CharacterBase::enableSkill2));
+			c->scheduleOnce(schedule_selector(CharacterBase::enableSkill2), (float)remain);
+			break;
+		case 3:
+			c->_isCanSkill3 = false;
+			c->unschedule(schedule_selector(CharacterBase::enableSkill3));
+			c->scheduleOnce(schedule_selector(CharacterBase::enableSkill3), (float)remain);
+			break;
+		}
+		c->_skillReadyAt[slot - 1] = snap.cdReadyAt[slot];
+		if (btn)
+			btn->setRemainingCooldown((uint32_t)(remain * 1000));
 	}
 
 	// Ikon tombol HUD pemain: skill baru memakai "<Nama>_skill<N>_1.png", dikembalikan ke "<Nama>_skill<N>.png".

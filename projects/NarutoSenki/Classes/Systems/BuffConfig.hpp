@@ -13,7 +13,7 @@
  * Tanpa ketergantungan ke CharacterBase. Logika game ada di Systems/BuffSystem.hpp.
  *
  *   #Buff
- *   Kabuto = { id = 11, idle = Skill10, Walk = Skill11, nAttack = Skill12, Armored, Armored2, Imun, closing = timer, lock = skill02+skill03 }
+ *   Kabuto = { id = 11, idle = Skill10, Walk = Skill11, nAttack = Skill12, Armored, Armored2, Imun, closing = timer, lock = skill02+skill03, CDSkill }
  *
  * skillNN = aksi ke-NN di XML karakter (urutan file: skill01 = aksi ke-8, skill10 = aksi ke-17, dst).
  */
@@ -34,6 +34,7 @@ struct BuffDef
 	bool imun = false;	  // tidak terkena damage
 	bool armored2 = false; // Armored2: kebal crowd control SEBELUM buff aktif, mati saat buff aktif, menyala lagi setelah buff mati
 	bool lockAll = false; // Skills = Lock: semua skill terkunci selama buff aktif
+	bool noCd = false;	  // CDSkill: skill baru (skillNN diganti) bebas CD hanya pada pemakaian pertama; CD XML berlaku setelahnya
 
 	std::vector<int> hide; // skill disembunyikan (dan dikunci) selama buff aktif
 	std::vector<int> lock; // terkunci tanpa buff, terbuka selama buff aktif (seperti Kiba)
@@ -54,6 +55,7 @@ struct BuffSnapshot
 	int rangeX[6] = {0, 0, 0, 0, 0, 0};
 	int rangeY[6] = {0, 0, 0, 0, 0, 0};
 	uint32_t cd[6] = {0, 0, 0, 0, 0, 0};
+	double cdReadyAt[6] = {0, 0, 0, 0, 0, 0}; // CDSkill: kapan CD asli skill selesai (detik), berjalan selama buff
 };
 
 class BuffConfig
@@ -142,7 +144,7 @@ private:
 			if (eq == std::string::npos)
 			{
 				std::string f = SummonConfig::lower(SummonConfig::unquote(seg));
-				if (f == "armored" || f == "armor" || f == "armored2" || f == "armor2" || f == "imun" || f == "immune" || f == "invincible")
+				if (f == "armored" || f == "armor" || f == "armored2" || f == "armor2" || f == "imun" || f == "immune" || f == "invincible" || f == "cdskill")
 					items.push_back({f, "true"});
 				else if (!items.empty())
 					items.back().second += "," + seg;
@@ -192,6 +194,11 @@ private:
 				d.hide = SummonConfig::parseSkillList(v);
 			else if (k == "lock")
 				d.lock = SummonConfig::parseSkillList(v);
+			else if (k == "cdskill")
+			{
+				const std::string lv = SummonConfig::lower(SummonConfig::unquote(v));
+				d.noCd = !(lv == "false" || lv == "off" || lv == "no");
+			}
 			else if (k == "skills")
 				d.lockAll = SummonConfig::lower(SummonConfig::unquote(v)) == "lock";
 			else if (k == "closing")
