@@ -1252,6 +1252,7 @@ private:
 		std::string section;
 		std::string loadText;	 // isi section #Load/UnloadChar (diurai setelah selesai membaca)
 		std::string cloneText;	 // isi section #Clone (diurai setelah selesai membaca)
+		int summonDepth = 0;	 // kedalaman { } di section #Summon (definisi boleh berbaris-baris)
 		std::string buffText;	 // isi section #Buff (diurai setelah selesai membaca)
 		std::string assetPending; // entri #Assets yang kurung { } -nya belum ditutup (lanjut di baris berikut)
 		std::string currentChar; // karakter terakhir di section #Char
@@ -1310,7 +1311,7 @@ private:
 				SummonConfig::declare(SummonKind::Kugutsu, line);
 				continue;
 			}
-			if (section == "kuchiyose" || section == "summon")
+			if (section == "kuchiyose")
 			{
 				SummonConfig::declare(SummonKind::Kuchiyose, line);
 				continue;
@@ -1339,6 +1340,26 @@ private:
 			{
 				buffText += line;
 				buffText += '\n';
+				continue;
+			}
+			// #Summon: gabungan #Clone + #Ninja/#Kugutsu/#Kuchiyose (jenis unit lewat kunci "type = ...").
+			// Kompatibel mundur: baris tanpa { } di luar definisi (mis. "Birds = Centipede") tetap dianggap #Kuchiyose.
+			if (section == "summon" || section == "summons")
+			{
+				if (summonDepth == 0 && line.find('{') == std::string::npos)
+				{
+					SummonConfig::declare(SummonKind::Kuchiyose, line);
+					continue;
+				}
+				for (char ch : line)
+				{
+					if (ch == '{')
+						++summonDepth;
+					else if (ch == '}' && summonDepth > 0)
+						--summonDepth;
+				}
+				cloneText += line;
+				cloneText += '\n';
 				continue;
 			}
 			if (section == "clone" || section == "clones")

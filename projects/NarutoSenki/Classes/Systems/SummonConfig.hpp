@@ -25,6 +25,12 @@
  *   #Ninja              jenis unit = Ninja/Clone (Role::Clone)
  *   Ashura
  *
+ *   #Summon             gabungan semua di atas, satu definisi per baris:
+ *     Ashura    = { Ashura,    type = Ninja,                  Id = 0, closing = timer }
+ *     Kabuto    = { SasoriET,  type = Kugutsu 'Saso',         Id = 3, closing = dead }
+ *     DeidaraET = { Birds,     type = Kuchiyose 'Centipede',  Id = 0, closing = timer }
+ *     (type = jenis unit + kelas AI opsional; kunci lain sama dengan #Clone)
+ *
  *   #Clone              pemilik = { UnitYangDipanggil, Id = n, ... }  (lihat AiCompat.lua)
  *     Zetsu = { WhiteZetsu, Id = 0, Area = 3, Stride, untarget = clone, setMonAttack = 1 = skill01,
  *               lock = skill01, unlock = skill02, closing = dead }
@@ -121,6 +127,11 @@ public:
 			name = unquote(line.substr(0, eq));
 			ai = unquote(line.substr(eq + 1));
 		}
+		declareUnit(kind, name, ai);
+	}
+
+	static void declareUnit(SummonKind kind, const std::string &name, const std::string &ai)
+	{
 		if (name.empty())
 			return;
 		auto &d = units()[name];
@@ -128,6 +139,28 @@ public:
 		if (!ai.empty())
 			d.ai = ai;
 		CCLOG("[AiCompat] Summon unit %s (jenis %d) -> AI %s", name.c_str(), (int)kind, ai.empty() ? "-" : ai.c_str());
+	}
+
+	// Nilai kunci "type" di section #Summon:  Ninja  |  Kugutsu 'Saso'  |  Kuchiyose 'Centipede'
+	// Kata pertama = jenis unit, sisanya (boleh berkutip) = kelas AI (opsional).
+	static bool parseType(const std::string &value, SummonKind &kind, std::string &ai)
+	{
+		std::string v = trim(value);
+		size_t sp = v.find_first_of(" \t=:");
+		std::string word = lower(unquote(sp == std::string::npos ? v : v.substr(0, sp)));
+		ai = sp == std::string::npos ? "" : unquote(v.substr(sp + 1));
+		while (!ai.empty() && (ai.front() == '=' || ai.front() == ':' || ai.front() == ' '))
+			ai.erase(ai.begin());
+		ai = unquote(ai);
+		if (word == "ninja" || word == "clone")
+			kind = SummonKind::Ninja;
+		else if (word == "kuchiyose" || word == "summon")
+			kind = SummonKind::Kuchiyose;
+		else if (word == "kugutsu" || word == "puppet")
+			kind = SummonKind::Kugutsu;
+		else
+			return false;
+		return true;
 	}
 
 	static const UnitDecl *unit(const std::string &name)
@@ -326,6 +359,9 @@ private:
 		SummonDef def;
 		def.owner = owner;
 		bool hasUnit = false;
+		bool hasType = false; // kunci "type" (section #Summon): jenis + AI unit dideklarasikan di sini
+		SummonKind typeKind = SummonKind::None;
+		std::string typeAi;
 		for (auto &kv : items)
 		{
 			const std::string &k = kv.first;
@@ -337,6 +373,12 @@ private:
 					def.unit = unquote(v);
 					hasUnit = true;
 				}
+			}
+			else if (k == "type")
+			{
+				hasType = parseType(v, typeKind, typeAi);
+				if (!hasType)
+					CCLOG("[AiCompat] Summon %s: type '%s' tidak dikenal (Ninja/Kugutsu/Kuchiyose)", owner.c_str(), v.c_str());
 			}
 			else if (k == "id")
 				def.id = atoi(v.c_str());
@@ -394,6 +436,8 @@ private:
 			CCLOG("[AiCompat] Clone %s: nama unit kosong, dilewati", owner.c_str());
 			return;
 		}
+		if (hasType)
+			declareUnit(typeKind, def.unit, typeAi);
 		defs()[owner].push_back(def);
 		CCLOG("[AiCompat] Clone %s -> %s (Id %d, closing %s, area %d, stride %d)", owner.c_str(), def.unit.c_str(), def.id,
 			  def.closing == SummonClosing::Dead ? "dead" : "timer", def.area, (int)def.stride);
