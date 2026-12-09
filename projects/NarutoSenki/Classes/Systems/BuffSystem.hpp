@@ -171,7 +171,10 @@ public:
 			c->setWalkAction(c->createAnimation(c->walkArray, 10, true, false));
 		if (frames(c->_luaXml, def->nattack))
 			c->setNAttackAction(c->createAnimation(c->nattackArray, 10, false, true));
-		if (frames(c->_luaXml, def->dead))
+		// Aksi penutup (timer > skillNN) bisa berisi setDead: animasi Dead buff harus tetap sampai aksi itu selesai.
+		bool endRuns = runEndSkill && def->endSkill > 0 && c->_state != State::DEAD && c->isFreeState();
+		bool deadSwapped = frames(c->_luaXml, def->dead);
+		if (deadSwapped && !endRuns)
 			c->setDeadAction(c->createAnimation(c->deadArray, 10, false, false));
 		if (frames(c->_luaXml, def->hurt))
 			c->setHurtAction(c->createAnimation(c->hurtArray, 10, false, false));
@@ -195,7 +198,8 @@ public:
 		SkillLock::recompute(c);
 		refreshIdle(c);
 
-		if (runEndSkill && def->endSkill > 0 && c->_state != State::DEAD && c->isFreeState())
+		bool endStarted = false;
+		if (endRuns)
 		{
 			auto *action = actionAt(c->_luaXml, def->endSkill);
 			CCArray *a = action ? (CCArray *)action->objectAtIndex(1) : nullptr;
@@ -211,9 +215,22 @@ public:
 				c->_attackRangeY = ry;
 				c->stopAllActions();
 				c->_state = State::SATTACK;
-				c->runAction(c->createAnimation(a, 10, false, true));
+				auto anim = c->createAnimation(a, 10, false, true);
+				if (deadSwapped)
+				{
+					// pulihkan Dead biasa setelah aksi penutup selesai (bila setDead tidak mematikan karakter)
+					auto restore = CallFunc::create([c]()
+													{ c->setDeadAction(c->createAnimation(c->deadArray, 10, false, false)); });
+					c->runAction(newSequence(anim, restore));
+				}
+				else
+					c->runAction(anim);
+				endStarted = true;
 			}
 		}
+		// aksi penutup tidak jadi jalan (kosong / tidak ada): pulihkan Dead sekarang
+		if (deadSwapped && endRuns && !endStarted)
+			c->setDeadAction(c->createAnimation(c->deadArray, 10, false, false));
 	}
 
 private:
