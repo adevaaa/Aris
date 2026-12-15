@@ -1600,15 +1600,35 @@ void CharacterBase::setSkillEffect(const string &type)
 	if (isPlayer() ||
 		abs((getPosition() - getGameLayer()->currentPlayer->getPosition()).x) < winSize.width / 2)
 	{
-		Effect *ef = Effect::create(type, this);
-		if (type == "Bagua" ||
-			type == "Kujiyose")
+		const EffectDef *def = AiCompat::effectDef(getName(), type);
+		const string behavior = def ? def->behavior : type;
+		// lewat setSkillEffect, alias hanya untuk tampilan sekali putar
+		if (def && behavior != "Bagua" && behavior != "Kagura" && behavior != "Hupo" &&
+			behavior != "hp_restore" && behavior != "speedUp")
+		{
+			CCLOG("[EffectsBuff] %s: tampilan berulang dipakai lewat setBuff, bukan setSkillEffect", type.c_str());
+			return;
+		}
+
+		Effect *ef = Effect::create(type, this, def);
+		if (!ef)
+			return;
+		if (def && behavior != "Bagua")
+			ef->setPosition(Vec2(getPositionX(), getPositionY() + getContentSize().height / 2));
+
+		if (behavior == "Bagua" ||
+			behavior == "Kujiyose")
 		{
 			getGameLayer()->addChild(ef, -500);
 		}
 		else if (type == "DarkFlame")
 		{
 			getGameLayer()->addChild(ef, -ef->getPositionY());
+		}
+		else if (def && ef->getTexture() != getGameLayer()->skillEffectBatch->getTexture())
+		{
+			// atlas sendiri tidak boleh masuk batch SkillEffect
+			getGameLayer()->addChild(ef, kSkillEffectOrder);
 		}
 		else
 		{
@@ -2198,16 +2218,20 @@ void CharacterBase::setBuff(int buffValue)
 	if (BuffSystem::apply(this, buffValue, buffStayTime))
 		return;
 
-	if (_attackType == "hBuff")
+	// #EffectsBuff: attackType alias berperilaku seperti tipe yang dipinjam
+	const EffectDef *fx = AiCompat::effectDef(getName(), _attackType);
+	const string type = fx ? string(fx->behavior) : string(_attackType);
+
+	if (type == "hBuff")
 	{
 		_healBuffValue = buffValue;
 		schedule(schedule_selector(CharacterBase::healBuff), 1);
-		setBuffEffect("hBuff");
+		setBuffEffect(_attackType);
 	}
-	else if (_attackType == "sBuff" ||
-			 _attackType == "rsBuff" ||
-			 _attackType == "hsBuff" ||
-			 _attackType == "dcBuff")
+	else if (type == "sBuff" ||
+			 type == "rsBuff" ||
+			 type == "hsBuff" ||
+			 type == "dcBuff")
 	{
 		_skillUPBuffValue = buffValue;
 		scheduleOnce(schedule_selector(CharacterBase::disableBuff), buffStayTime);
@@ -2217,7 +2241,7 @@ void CharacterBase::setBuff(int buffValue)
 		setSAttackValue2(getSAttackValue2() + _skillUPBuffValue);
 		setSAttackValue3(getSAttackValue3() + _skillUPBuffValue);
 
-		if (_attackType == "hsBuff")
+		if (type == "hsBuff")
 		{
 			for (auto hero : getGameLayer()->_CharacterArray)
 			{
@@ -2246,13 +2270,13 @@ void CharacterBase::setBuff(int buffValue)
 					}
 				}
 			}
-			if (getName() == HeroEnum::Neji)
+			if (AiCompat::resolveChar(getName()) == HeroEnum::Neji)
 			{
 				_isArmored = true;
 			}
 		}
 	}
-	else if (_attackType == "cBuff")
+	else if (type == "cBuff")
 	{
 		_skillChangeBuffValue = buffValue;
 
@@ -2319,7 +2343,7 @@ void CharacterBase::setBuff(int buffValue)
 
 		changeAction();
 	}
-	else if (_attackType == "tBuff")
+	else if (type == "tBuff")
 	{
 		_skillChangeBuffValue = buffValue;
 		scheduleOnce(schedule_selector(CharacterBase::resumeAction), buffStayTime);
@@ -2328,7 +2352,7 @@ void CharacterBase::setBuff(int buffValue)
 
 		changeAction();
 	}
-	else if (_attackType == "gBuff")
+	else if (type == "gBuff")
 	{
 		_skillChangeBuffValue = buffValue;
 		if (getName() == HeroEnum::Nagato)
@@ -2340,7 +2364,7 @@ void CharacterBase::setBuff(int buffValue)
 		}
 		changeAction2();
 	}
-	else if (_attackType == "stBuff")
+	else if (type == "stBuff")
 	{
 		if (isPlayer() || getGroup() == getGameLayer()->currentPlayer->getGroup())
 			setOpacity(150);
@@ -2356,23 +2380,37 @@ void CharacterBase::setBuff(int buffValue)
 		_isVisable = false;
 		scheduleOnce(schedule_selector(CharacterBase::disableBuff), buffStayTime);
 	}
-	else if (_attackType == "GroupHeal" ||
-			 _attackType == "GroupBuff")
+	else if (type == "GroupHeal" ||
+			 type == "GroupBuff")
 	{
 		if (_healBuffValue)
 			_healBuffValue += buffValue;
 		else
 			_healBuffValue = buffValue;
 
+		_groupBuffType = _attackType;
 		schedule(schedule_selector(CharacterBase::healBuff), 1);
+	}
+	else if (fx && (type == "jdBuff" || type == "bmBuff"))
+	{
+		// tipe yang hanya berupa tampilan: hilang saat durasi habis
+		setBuffEffect(_attackType);
+		scheduleOnce(schedule_selector(CharacterBase::disableBuff), buffStayTime);
+	}
+	else if (fx)
+	{
+		setSkillEffect(_attackType);
 	}
 
 	if (isPlayer())
 		getGameLayer()->getHudLayer()->setBuffDisplay(_attackType.c_str(), buffStayTime);
 }
 
-void CharacterBase::setBuffEffect(const string &type)
+void CharacterBase::setBuffEffect(const string &name)
 {
+	const EffectDef *def = AiCompat::effectDef(getName(), name);
+	const string type = def ? def->behavior : name;
+
 	if (_skillBuffEffect)
 	{
 		_skillBuffEffect->removeFromParent();
@@ -2387,12 +2425,12 @@ void CharacterBase::setBuffEffect(const string &type)
 
 	if (type == "hBuff")
 	{
-		_healBuffEffect = Effect::create(type, this);
+		_healBuffEffect = Effect::create(type, this, def);
 		addChild(_healBuffEffect);
 	}
 	else if (type == "hsBuff")
 	{
-		_skillBuffEffect = Effect::create(type, this);
+		_skillBuffEffect = Effect::create(type, this, def);
 		_skillBuffEffect->setPositionY(14);
 		addChild(_skillBuffEffect);
 	}
@@ -2401,17 +2439,17 @@ void CharacterBase::setBuffEffect(const string &type)
 			 type == "jdBuff" ||
 			 type == "bmBuff")
 	{
-		_skillBuffEffect = Effect::create(type, this);
+		_skillBuffEffect = Effect::create(type, this, def);
 		addChild(_skillBuffEffect);
 	}
 	else if (type == "dhBuff")
 	{
-		_dehealBuffEffect = Effect::create(type, this);
+		_dehealBuffEffect = Effect::create(type, this, def);
 		addChild(_dehealBuffEffect);
 	}
 	else if (type == "sBuff")
 	{
-		_skillBuffEffect = Effect::create(type, this);
+		_skillBuffEffect = Effect::create(type, this, def);
 		addChild(_skillBuffEffect);
 	}
 }
@@ -2472,7 +2510,7 @@ void CharacterBase::disableBuff(float dt)
 		setSAttackValue3(getSAttackValue3() - _skillUPBuffValue);
 		_skillUPBuffValue = 0;
 
-		if (getName() == HeroEnum::Neji)
+		if (AiCompat::resolveChar(getName()) == HeroEnum::Neji)
 		{
 			_isArmored = false;
 		}
@@ -2536,7 +2574,13 @@ void CharacterBase::healBuff(float dt)
 		return;
 	}
 
-	if (getName() == HeroEnum::Karin)
+	// #EffectsBuff: pemakai lain bisa meminjam cara heal Karin (Kagura) / Chiyo (Hupo)
+	const EffectDef *fx = AiCompat::effectDef(getName(), _groupBuffType);
+	const bool borrowed = fx && (fx->behavior == "Kagura" || fx->behavior == "Hupo");
+	const bool likeKarin = borrowed ? fx->behavior == "Kagura" : getName() == HeroEnum::Karin;
+	const bool likeChiyo = borrowed ? fx->behavior == "Hupo" : getName() == HeroEnum::Chiyo;
+
+	if (likeKarin)
 	{
 		for (auto hero : getGameLayer()->_CharacterArray)
 		{
@@ -2554,7 +2598,7 @@ void CharacterBase::healBuff(float dt)
 
 					if (hero->_isVisable)
 					{
-						Effect *tmpEffect = Effect::create("Kagura", hero);
+						Effect *tmpEffect = Effect::create("Kagura", hero, fx);
 						if (hero->isPlayer())
 						{
 							tmpEffect->setOpacity(150);
@@ -2566,13 +2610,13 @@ void CharacterBase::healBuff(float dt)
 			}
 		}
 	}
-	else if (getName() == HeroEnum::Chiyo)
+	else if (likeChiyo)
 	{
 		for (auto hero : getGameLayer()->_CharacterArray)
 		{
 			if (getGroup() == hero->getGroup() &&
 				hero->isPlayerOrCom() &&
-				hero->getName() != HeroEnum::Chiyo)
+				hero != this)
 			{
 				Vec2 sp = hero->getPosition() - getPosition();
 				if (abs(sp.x) <= kAttackRange)
@@ -2581,7 +2625,7 @@ void CharacterBase::healBuff(float dt)
 
 					if (hero->_isVisable)
 					{
-						Effect *tmpEffect = Effect::create("Hupo", hero);
+						Effect *tmpEffect = Effect::create("Hupo", hero, fx);
 						if (hero->isPlayer())
 						{
 							tmpEffect->setOpacity(150);

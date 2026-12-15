@@ -1,12 +1,27 @@
 #include "Effect.h"
 #include "CharacterBase.h"
 #include "GameLayer.h"
+#include "Systems/EffectConfig.hpp"
 
-bool Effect::init(const string &name, CharacterBase *attacker)
+bool Effect::init(const string &effectName, CharacterBase *attacker, const EffectDef *def)
 {
 	RETURN_FALSE_IF(!Sprite::init());
 
 	at = attacker;
+	_def = def;
+
+	// #EffectsBuff: posisi, fps, dan cara putar mengikuti tipe yang dipinjam
+	const string name = def ? def->behavior : effectName;
+
+	if (def)
+	{
+		// atlas sendiri (opsional): Effects/<Nama>.plist, mis. Effects/HsBuff2.plist
+		auto cut = def->prefix.rfind("_Effect_");
+		const string lookName = def->prefix.substr(0, cut != string::npos ? cut : def->prefix.size() - 1);
+		const string plist = "Effects/" + lookName + ".plist";
+		if (FileUtils::sharedFileUtils()->isFileExist(plist.c_str()))
+			addSprites(plist);
+	}
 
 	if (name == "n_hit" ||
 		name == "b_hit")
@@ -77,6 +92,9 @@ bool Effect::init(const string &name, CharacterBase *attacker)
 	{
 		auto effectAction = createEffectAnimation(name + "_", 4, 5, false);
 		auto call = CallFunc::create(std::bind(&CharacterBase::disableEffect, at));
+		// alias tidak boleh mematikan efek item milik karakter
+		if (def)
+			call = CallFunc::create(std::bind(&Effect::removeEffect, this));
 		auto seq = newSequence(effectAction, call);
 		runAction(seq);
 	}
@@ -203,7 +221,9 @@ bool Effect::init(const string &name, CharacterBase *attacker)
 	{
 		for (int i = 0; i < 3; i++)
 		{
-			auto ef = Sprite::createWithSpriteFrameName("FireEffect_01");
+			const bool own = _def && getSpriteFrame("{}01", _def->prefix);
+			auto ef = own ? Sprite::createWithSpriteFrame(getSpriteFrame("{}01", _def->prefix))
+						  : Sprite::createWithSpriteFrameName("FireEffect_01");
 			ef->setAnchorPoint(Vec2(0.5f, 0));
 			if (i == 0)
 			{
@@ -233,11 +253,25 @@ bool Effect::init(const string &name, CharacterBase *attacker)
 
 FiniteTimeAction *Effect::createEffectAnimation(const string &file, size_t frameCount, uint8_t fps, bool isLoop)
 {
+	// #EffectsBuff: pakai frame sendiri; bila tidak ada, frame tipe yang dipinjam
+	string prefix = file;
+	if (_def && getSpriteFrame("{}01", _def->prefix))
+	{
+		prefix = _def->prefix;
+		frameCount = 1;
+		while (frameCount < static_cast<size_t>(_def->frames) && getSpriteFrame("{}{:02d}", prefix, frameCount + 1))
+			frameCount++;
+	}
+	else if (_def)
+	{
+		CCLOG("[EffectsBuff] frame %s01 tidak ada, frame %s dipakai", _def->prefix.c_str(), file.c_str());
+	}
+
 	Vector<SpriteFrame *> spriteFrames(frameCount);
 
 	for (size_t i = 1; i < frameCount + 1; i++)
 	{
-		auto frame = getSpriteFrame("{}{:02d}", file, i);
+		auto frame = getSpriteFrame("{}{:02d}", prefix, i);
 		spriteFrames.pushBack(frame);
 
 		// NOTE: For cocos2d-x 2.x using SpriteBatchNode,
@@ -285,10 +319,10 @@ void Effect::removeFontEffect()
 	removeFromParent();
 }
 
-Effect *Effect::create(const string &szImage, CharacterBase *attacker)
+Effect *Effect::create(const string &szImage, CharacterBase *attacker, const EffectDef *def)
 {
 	Effect *ef = new Effect();
-	if (ef && ef->init(szImage, attacker))
+	if (ef && ef->init(szImage, attacker, def))
 	{
 		ef->autorelease();
 		return ef;

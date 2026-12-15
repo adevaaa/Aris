@@ -72,6 +72,7 @@ public:
 
 	// buff
 	uint32_t			_healBuffValue;
+	string				_groupBuffType; // attackType saat GroupHeal/GroupBuff dipasang (#EffectsBuff)
 	uint32_t			_dehealBuffValue;
 	uint32_t			_powerUPBuffValue;
 	uint32_t			_skillUPBuffValue;

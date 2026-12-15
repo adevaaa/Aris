@@ -2,6 +2,7 @@
 #include "Utils/Cocos2dxHelper.hpp"
 #include "Systems/ArisFolder.hpp"
 #include "Systems/BuffConfig.hpp"
+#include "Systems/EffectConfig.hpp"
 #include "Systems/SummonConfig.hpp"
 
 #include <functional>
@@ -516,6 +517,13 @@ public:
 		return BuffConfig::defsFor(owner);
 	}
 
+	// ---- #EffectsBuff ----
+	static const EffectDef *effectDef(const std::string &owner, const std::string &key)
+	{
+		ensureLoaded();
+		return EffectConfig::find(owner, key);
+	}
+
 	// ---- #Catch (reaksi tangkap ct_hit meminjam unit lain) ----
 
 	// Donor perilaku ct_hit untuk penyerang `name` (atau alias-nya). Kosong jika tidak diatur.
@@ -573,6 +581,7 @@ public:
 		currentGroup().clear();
 		SummonConfig::clear();
 		BuffConfig::clear();
+		EffectConfig::clear();
 		rawCatchMap().clear();
 		loaded() = false;
 		ensureLoaded();
@@ -1334,6 +1343,12 @@ private:
 						CCLOG("[AiCompat] Catch %s -> ct_hit seperti %s", ck.c_str(), cv.c_str());
 					}
 				}
+				continue;
+			}
+			if (section == "effectsbuff" || section == "effectbuff")
+			{
+				if (!EffectConfig::parse(line))
+					CCLOG("[AiCompat] EffectsBuff dilewati: %s", line.c_str());
 				continue;
 			}
 			if (section == "buff" || section == "buffs")
