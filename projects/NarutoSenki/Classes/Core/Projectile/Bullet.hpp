@@ -27,7 +27,13 @@ public:
 
 		CCArray *animationArray = CCArray::create();
 		auto filePath = format("Unit/Projectile/{}.xml", name);
-		KTools::readXMLToArray(filePath, animationArray);
+		const bool needDead = AiCompat::behaviorIs(getName(), ProjectileEnum::Amaterasu);
+		if (!KTools::readXMLToArray(filePath, animationArray) ||
+			!(needDead ? KTools::validateUnitXml(filePath, animationArray, {0, 6, 7}) : KTools::validateUnitXml(filePath, animationArray, {0, 7})))
+		{
+			_loadFailed = true;
+			return;
+		}
 
 		CCArray *tmpAction = (CCArray *)(animationArray->objectAtIndex(0));
 		CCArray *tmpData = (CCArray *)(tmpAction->objectAtIndex(0));

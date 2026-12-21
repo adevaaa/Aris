@@ -845,8 +845,21 @@ void LuaAI::ensureMeta(lua_State *L)
 		const char *frameName = luaL_checkstring(L, 3);
 		if (c->isPlayer())
 			if (ActionButton *b = luaAISkillButton(n))
-				if (auto frame = getSpriteFrame("{}", std::string(frameName)))
-					b->setDisplayFrame(frame);
+			{
+				// lewat HudLayer::setButtonFrame: PNG lepas harus keluar dari batch UI.png,
+				// kalau tidak tombol menampilkan potongan UI.png
+				std::string name(frameName);
+				auto cache = SpriteFrameCache::sharedSpriteFrameCache();
+				SpriteFrame *frame = nullptr;
+				if (name.size() > 4 && name.compare(name.size() - 4, 4, ".png") == 0)
+					frame = cache->spriteFrameByName(AiCompat::assetFrame(name.substr(0, name.size() - 4)).c_str());
+				if (!frame)
+					frame = cache->spriteFrameByName(name.c_str());
+				if (frame)
+					getGameLayer()->getHudLayer()->setButtonFrame(b, frame);
+				else
+					CCLOG("[LuaAI] setSkillButtonFrame: frame '%s' tidak ditemukan", frameName);
+			}
 		return 0;
 	};
 

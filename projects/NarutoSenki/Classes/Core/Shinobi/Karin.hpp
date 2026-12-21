@@ -150,6 +150,8 @@ class Karin : public Hero
 				trap->setAnchorPoint(Vec2(0.5f, 0));
 				trap->setMaster(this);
 				trap->setID(trapType, Role::Mon, getGroup());
+				if (trap->_loadFailed)
+					continue;
 
 				if (i == 0)
 					trap->setPosition(Vec2(getPositionX() + (_isFlipped ? -24 : 24), getPositionY() - 24));

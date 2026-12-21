@@ -10,6 +10,9 @@ class KTools
 {
 public:
 	static bool readXMLToArray(const string &filePath, CCArray *&array);
+	// Cek data XML unit (mon/bullet) cukup lengkap: tiap indeks aksi ada dan berisi data + frame.
+	// Kalau tidak, tampilkan pop up SEKALI per file lalu return false (pemanggil membatalkan unit, tidak crash).
+	static bool validateUnitXml(const string &filePath, CCArray *array, std::initializer_list<int> actionIndexes);
 	static void prepareFileOGG(const string &listName, bool unload = false);
 
 	static void initTableInDB();

@@ -124,6 +124,7 @@ public:
 	bool				_isSuicide;
 
 	bool				_isSticking;
+	bool				_loadFailed = false; // data XML mon/bullet tidak ada: unit dibatalkan, bukan crash
 	bool				_noLuaAI = false; // klon yang harus memakai AI C++
 	bool				_isPausing;
 

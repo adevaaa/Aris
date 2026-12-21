@@ -2846,6 +2846,8 @@ void CharacterBase::setBullet(const string &requestedBullet)
 
 	auto bullet = Bullet::create();
 	bullet->setID(resName, Role::Bullet, _group);
+	if (bullet->_loadFailed)
+		return;
 	if (aiName != requestedBullet)
 		bullet->_aliasName = requestedBullet;
 	bullet->idle();
@@ -2936,6 +2938,8 @@ void CharacterBase::setBulletGroup(float dt)
 		float rangeX = 0;
 
 		bullet->setID("HugeSRK", Role::Bullet, _group);
+		if (bullet->_loadFailed)
+			continue;
 		rangeX = 76;
 
 		bullet->_master = this;
@@ -3201,6 +3205,8 @@ void CharacterBase::setMon(const string &requestedMon)
 
 	auto monster = Monster::create();
 	monster->setID(resName, Role::Mon, _group);
+	if (monster->_loadFailed)
+		return;
 	if (aiName != requestedMon)
 		monster->_aliasName = requestedMon;
 
@@ -3608,6 +3614,8 @@ void CharacterBase::setMonPer(float dt)
 		setSound("Audio/Sai/ink_mouse.ogg");
 	}
 
+	if (monster->_loadFailed)
+		return;
 	monster->setMaster(this);
 
 	monster->idle();
@@ -3674,6 +3682,8 @@ void CharacterBase::setTrap(const string &requestedTrap)
 					auto trap = Bullet::create();
 					trap->_master = this;
 					trap->setID(trapName, Role::Mon, _group);
+					if (trap->_loadFailed)
+						continue;
 					trap->setAnchorPoint(Vec2(0.5, 0));
 					trap->setPosition(Vec2(targetPoint.x, targetPoint.y + 32));
 					trap->idle();
@@ -3688,6 +3698,8 @@ void CharacterBase::setTrap(const string &requestedTrap)
 						auto trap = Bullet::create();
 						trap->_master = this;
 						trap->setID(trapName, Role::Mon, _group);
+						if (trap->_loadFailed)
+							continue;
 						trap->setAnchorPoint(Vec2(0.5, 0));
 						trap->setPosition(Vec2(targetPoint.x + (i - 1) * 60, targetPoint.y));
 						trap->idle();
@@ -3701,6 +3713,8 @@ void CharacterBase::setTrap(const string &requestedTrap)
 					auto trap = Bullet::create();
 					trap->_master = this;
 					trap->setID(trapName, Role::Mon, _group);
+					if (trap->_loadFailed)
+						continue;
 					trap->setAnchorPoint(Vec2(0.5, 0));
 					trap->setPosition(Vec2(targetPoint.x, targetPoint.y - 32));
 					trap->idle();
@@ -3721,6 +3735,8 @@ void CharacterBase::setTrap(const string &requestedTrap)
 						auto trap = Bullet::create();
 						trap->_master = this;
 						trap->setID(trapName, Role::Mon, _group);
+						if (trap->_loadFailed)
+							continue;
 						trap->setPosition(Vec2(getPositionX() + (_isFlipped ? -112 : 112), getPositionY() + (48 - i * 24)));
 						trap->idle();
 						trap->attack(NAttack);
@@ -3735,6 +3751,8 @@ void CharacterBase::setTrap(const string &requestedTrap)
 						auto trap = Bullet::create();
 						trap->_master = this;
 						trap->setID(trapName, Role::Mon, _group);
+						if (trap->_loadFailed)
+							continue;
 						trap->setPosition(Vec2(getPositionX() + (_isFlipped ? -80 : 80), getPositionY() + (32 - i * 24)));
 						trap->idle();
 						trap->attack(NAttack);
@@ -3747,6 +3765,8 @@ void CharacterBase::setTrap(const string &requestedTrap)
 					auto trap = Bullet::create();
 					trap->_master = this;
 					trap->setID(trapName, Role::Mon, _group);
+					if (trap->_loadFailed)
+						continue;
 					trap->setPosition(Vec2(getPositionX() + (_isFlipped ? -48 : 48), getPositionY() + 22));
 					trap->idle();
 					trap->attack(NAttack);
@@ -3770,6 +3790,8 @@ void CharacterBase::setTrap(const string &requestedTrap)
 					auto trap = Monster::create();
 					trap->setMaster(this);
 					trap->setID(trapName, Role::Mon, getGroup());
+					if (trap->_loadFailed)
+						continue;
 					trap->setPosition(Vec2(hero->getPositionX(), hero->getPositionY()));
 					trap->idle();
 					trap->attack(NAttack);
@@ -3787,6 +3809,8 @@ void CharacterBase::setTrap(const string &requestedTrap)
 			trap->setAnchorPoint(Vec2(0.5f, 0));
 			trap->setMaster(this);
 			trap->setID(trapName, Role::Mon, getGroup());
+			if (trap->_loadFailed)
+				continue;
 
 			if (i == 0)
 				trap->setPosition(Vec2(getPositionX() + (_isFlipped ? -24 : 24), getPositionY() - 24));
@@ -3832,7 +3856,12 @@ void CharacterBase::setMonAttack(int skillNum)
 				{
 					if (skillNum == 1)
 					{
-						// mo->attack(SKILL1);
+						// skill1_1 Kankuro (skill10 di XML: setMonAttack 1) -> Karasu memakai skill1-nya.
+						// Dilewati bila Karasu tidak punya animasi skill1 (runAction(nullptr) akan crash).
+						if (mo->getSkill1Action())
+							mo->attack(SKILL1);
+						else
+							CCLOG("[setMonAttack] Karasu tidak punya skill1 di XML-nya, perintah dilewati");
 					}
 					else if (skillNum == 2)
 					{

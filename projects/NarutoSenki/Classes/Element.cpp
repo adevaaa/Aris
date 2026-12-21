@@ -35,7 +35,12 @@ void Monster::setID(const string &name, Role role, Group group)
 
 	CCArray *animationArray = CCArray::create();
 	auto filePath = format("Unit/Mon/{}.xml", name);
-	KTools::readXMLToArray(filePath, animationArray);
+	if (!KTools::readXMLToArray(filePath, animationArray) ||
+		!KTools::validateUnitXml(filePath, animationArray, {0, 1, 6, 7}))
+	{
+		_loadFailed = true;
+		return;
+	}
 
 	CCArray *tmpAction = (CCArray *)(animationArray->objectAtIndex(0));
 	CCArray *tmpData = (CCArray *)(tmpAction->objectAtIndex(0));
@@ -322,7 +327,7 @@ void Monster::dealloc()
 		if (_master->isPlayer())
 		{
 			auto frame = getSpriteFrame("Minato_skill1.png");
-			getGameLayer()->getHudLayer()->skill1Button->setDisplayFrame(frame);
+			getGameLayer()->getHudLayer()->setButtonFrame(getGameLayer()->getHudLayer()->skill1Button, frame);
 			getGameLayer()->getHudLayer()->skill1Button->_clickNum++;
 			getGameLayer()->clearDoubleClick();
 		}

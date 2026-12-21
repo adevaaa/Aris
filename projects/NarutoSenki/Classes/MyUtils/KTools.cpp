@@ -1,4 +1,5 @@
 #include "KTools.h"
+#include <set>
 #include "MyUtils/CMD5Checksum.h"
 #include "Systems/HeroRoster.hpp"
 #include "Utils/Cocos2dxHelper.hpp"
@@ -6,13 +7,39 @@
 #include "../../../cocos2dx/platform/android/jni/JniHelper.h"
 #endif
 
+bool KTools::validateUnitXml(const string &filePath, CCArray *array, std::initializer_list<int> actionIndexes)
+{
+	bool ok = array != nullptr;
+	if (ok)
+	{
+		for (int idx : actionIndexes)
+		{
+			auto action = idx < (int)array->count() ? dynamic_cast<CCArray *>(array->objectAtIndex(idx)) : nullptr;
+			if (!action || action->count() < 2 || !action->objectAtIndex(0) || !action->objectAtIndex(1))
+			{
+				ok = false;
+				break;
+			}
+		}
+	}
+	if (!ok)
+	{
+		static std::set<string> shown;
+		if (shown.insert("valid:" + filePath).second)
+			CCMessageBox(format("Data {} kosong atau tidak lengkap, unit dilewati", filePath).c_str(), "Unit XML Error");
+	}
+	return ok;
+}
+
 bool KTools::readXMLToArray(const string &filePath, CCArray *&array)
 {
 	unsigned long nSize;
 	auto data = (const char *)FileUtils::sharedFileUtils()->getFileData(filePath.c_str(), "r", &nSize);
 	if (data == nullptr)
 	{
-		CCMessageBox(format("Data {} is null", filePath).c_str(), "Read XML Error");
+		static std::set<string> shown; // pop up sekali per file, supaya tidak berulang tiap skill dipakai
+		if (shown.insert(filePath).second)
+			CCMessageBox(format("Data {} is null", filePath).c_str(), "Read XML Error");
 		return false;
 	}
 	tinyxml2::XMLDocument doc;
