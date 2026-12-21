@@ -162,7 +162,7 @@ class Gaara : public Hero
 		if (_skillChangeBuffValue == 0)
 			return;
 
-		unschedule(schedule_selector(Gaara::resumeAction));
+		unschedule(schedule_selector(CharacterBase::resumeActionLua));
 		setIdleAction(createAnimation(idleArray, 5, true, false));
 		setWalkAction(createAnimation(walkArray, 10, true, false));
 		setNAttackAction(createAnimation(nattackArray, 10, false, true));

@@ -206,7 +206,7 @@ class Itachi : public Hero
 	{
 		if (_skillChangeBuffValue == 17)
 		{
-			unschedule(schedule_selector(Itachi::resumeAction));
+			unschedule(schedule_selector(CharacterBase::resumeActionLua));
 
 			setIdleAction(createAnimation(idleArray, 5, true, false));
 			setWalkAction(createAnimation(walkArray, 10, true, false));

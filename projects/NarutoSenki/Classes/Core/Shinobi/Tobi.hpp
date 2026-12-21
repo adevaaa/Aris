@@ -199,7 +199,7 @@ class Tobi : public Hero
 
 	void setActionResume() override
 	{
-		unschedule(schedule_selector(Tobi::resumeAction));
+		unschedule(schedule_selector(CharacterBase::resumeActionLua));
 		setWalkAction(createAnimation(walkArray, 10, true, false));
 
 		if (getOpacity() != 255)

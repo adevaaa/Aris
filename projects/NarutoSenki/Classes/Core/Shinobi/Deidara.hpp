@@ -243,7 +243,7 @@ class Deidara : public Hero
 		if (_skillChangeBuffValue == 0)
 			return;
 
-		unschedule(schedule_selector(Deidara::resumeAction));
+		unschedule(schedule_selector(CharacterBase::resumeActionLua));
 
 		if (_skillChangeBuffValue == 17)
 		{

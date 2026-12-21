@@ -222,7 +222,7 @@ class Sai : public Hero
 		if (_skillChangeBuffValue == 0)
 			return;
 
-		unschedule(schedule_selector(Sai::resumeAction));
+		unschedule(schedule_selector(CharacterBase::resumeActionLua));
 
 		if (_skillChangeBuffValue == 17)
 		{

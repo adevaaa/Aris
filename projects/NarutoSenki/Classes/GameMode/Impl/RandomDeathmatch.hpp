@@ -65,7 +65,7 @@ public:
 				count--;
 				liveCount--;
 				setRandomHero(c);
-				c->unschedule(schedule_selector(CharacterBase::resumeAction));
+				c->unschedule(schedule_selector(CharacterBase::resumeActionLua));
 			}
 		}
 	}

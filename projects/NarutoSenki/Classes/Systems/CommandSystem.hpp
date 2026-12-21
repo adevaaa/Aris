@@ -320,7 +320,7 @@ private:
 				   }
 			   }
 
-			   thiz->setActionResume();
+			   thiz->doActionResume();
 		   });
 		on(Command::setRevive, [](CharacterBase *thiz)
 		   {

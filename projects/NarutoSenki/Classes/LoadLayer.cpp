@@ -1,6 +1,7 @@
 #include "LoadLayer.h"
 #include "GameMode/GameModeImpl.h"
 #include "Systems/AiCompat.hpp"
+#include "CharacterBase.h"
 
 LoadLayer::LoadLayer()
 {
@@ -19,7 +20,9 @@ bool LoadLayer::init()
 
 	// Baca ulang AiCompat.lua (dari NarutoAris.zip) tiap pertandingan dimulai (belum ada unit hidup di titik ini).
 	AiCompat::reload();
-	// PNG lepas di Img/{UI,Avator,Half,Select,Result,Report,Record,Ougis} (di dalam NarutoAris.zip) dibaca ulang.
+	// lua/class/AI/Shinobi/<Nama>.lua dimuat ulang bersama konfigurasi
+	LuaAI::reload();
+	// PNG lepas di {UI,Select,Result,Report,Record,Ougis} (di dalam NarutoAris.zip) dibaca ulang.
 	SpriteFrameCache::sharedSpriteFrameCache()->purgeLooseFrames();
 
 	// produce the menu_bar
@@ -458,10 +461,19 @@ void LoadLayer::setLoadingAnimation(const char *player, int index)
 	loadingAvator->setPosition(Vec2(winSize.width - 100 + index * 16, 30));
 	loadingAvator->setAnchorPoint(Vec2(0, 0));
 
-	// FIXME: Use the other way get animation frame count
-	ssize_t frameCount = is_same(player, HeroEnum::Konan) ? 1 : 7;
+	// Jumlah frame jalan: #WalkLoading di AiCompat.lua; bila tidak ditulis, dihitung dari atlas (<Nama>_Walk_01, _02, ...)
+	ssize_t available = 0;
+	while (getSpriteFrame("{}_Walk_{:02d}", player, available + 1))
+		available++;
+
+	ssize_t frameCount = AiCompat::walkLoadingFrames(player);
+	if (frameCount <= 0 || frameCount > available)
+		frameCount = available;
+	if (frameCount < 1)
+		frameCount = 1;
+
 	Vector<SpriteFrame *> animeFrames(frameCount);
-	for (int i = 1; i < frameCount; i++)
+	for (int i = 1; i <= frameCount; i++)
 	{
 		auto frame = getSpriteFrame("{}_Walk_{:02d}", player, i);
 		animeFrames.pushBack(frame);

@@ -200,7 +200,7 @@ class Kiba : public Hero
 	{
 		if (_powerUPBuffValue)
 		{
-			unschedule(schedule_selector(Kiba::resumeAction));
+			unschedule(schedule_selector(CharacterBase::resumeActionLua));
 			setNAttackValue(getNAttackValue() - _powerUPBuffValue);
 			_powerUPBuffValue = 0;
 		}

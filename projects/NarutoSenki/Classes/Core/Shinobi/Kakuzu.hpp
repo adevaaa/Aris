@@ -239,7 +239,7 @@ class Kakuzu : public Hero
 
 	void setActionResume() override
 	{
-		unschedule(schedule_selector(Kakuzu::resumeAction));
+		unschedule(schedule_selector(CharacterBase::resumeActionLua));
 
 		resumeAction(0);
 	}

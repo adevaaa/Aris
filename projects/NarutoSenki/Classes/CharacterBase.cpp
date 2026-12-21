@@ -8,6 +8,7 @@
 #include "Systems/CommandSystem.hpp"
 #include "Systems/BuffSystem.hpp"
 #include "Systems/SummonSystem.hpp"
+#include "Systems/LuaAI.hpp"
 #include "Utils/Debug/UnitDebug.hpp"
 
 CharacterBase::CharacterBase()
@@ -511,7 +512,7 @@ void CharacterBase::acceptAttack(Ref *object)
 								{
 									attacker->_master->stopAllActions();
 									attacker->_master->runAction(createAnimation(attacker->_master->skillSPC1Array, 10, false, false));
-									attacker->_master->scheduleOnce(schedule_selector(CharacterBase::resumeAction), 15);
+									attacker->_master->scheduleOnce(schedule_selector(CharacterBase::resumeActionLua), 15);
 									attacker->_master->_isArmored = true;
 									attacker->_master->_isInvincible = false;
 								}
@@ -2287,40 +2288,40 @@ void CharacterBase::setBuff(int buffValue)
 		{
 			if (_skillChangeBuffValue == 17)
 			{
-				scheduleOnce(schedule_selector(CharacterBase::resumeAction), buffStayTime);
+				scheduleOnce(schedule_selector(CharacterBase::resumeActionLua), buffStayTime);
 			}
 			else if (_skillChangeBuffValue == 18)
 			{
-				unschedule(schedule_selector(CharacterBase::resumeAction));
+				unschedule(schedule_selector(CharacterBase::resumeActionLua));
 				setNAttackAction(createAnimation(nattackArray, 10, false, true));
-				scheduleOnce(schedule_selector(CharacterBase::resumeAction), buffStayTime);
+				scheduleOnce(schedule_selector(CharacterBase::resumeActionLua), buffStayTime);
 			}
 		}
 		else if (getName() == HeroEnum::Kiba)
 		{
 			if (_skillChangeBuffValue == 18)
 			{
-				scheduleOnce(schedule_selector(CharacterBase::resumeAction), buffStayTime);
+				scheduleOnce(schedule_selector(CharacterBase::resumeActionLua), buffStayTime);
 			}
 		}
 		else if ((getName() == HeroEnum::ImmortalSasuke ||
 				  getName() == HeroEnum::Sasuke) &&
 				 _skillChangeBuffValue == 18)
 		{
-			unschedule(schedule_selector(CharacterBase::resumeAction));
+			unschedule(schedule_selector(CharacterBase::resumeActionLua));
 			unschedule(schedule_selector(CharacterBase::disableBuff));
 
 			_isTaunt = false;
 			setHurtAction(createAnimation(hurtArray, 10, false, true));
 			disableBuff(0);
 
-			scheduleOnce(schedule_selector(CharacterBase::resumeAction), buffStayTime);
+			scheduleOnce(schedule_selector(CharacterBase::resumeActionLua), buffStayTime);
 		}
 		else if (getName() == HeroEnum::Minato)
 		{
 			if (_skillChangeBuffValue == 18)
 			{
-				scheduleOnce(schedule_selector(CharacterBase::resumeAction), buffStayTime);
+				scheduleOnce(schedule_selector(CharacterBase::resumeActionLua), buffStayTime);
 			}
 		}
 		else
@@ -2337,20 +2338,22 @@ void CharacterBase::setBuff(int buffValue)
 				getName() != HeroEnum::RockLee &&
 				getName() != HeroEnum::Nagato)
 			{
-				scheduleOnce(schedule_selector(CharacterBase::resumeAction), buffStayTime);
+				scheduleOnce(schedule_selector(CharacterBase::resumeActionLua), buffStayTime);
 			}
 		}
 
-		changeAction();
+		if (!LuaAI::changeAction(this))
+			changeAction();
 	}
 	else if (type == "tBuff")
 	{
 		_skillChangeBuffValue = buffValue;
-		scheduleOnce(schedule_selector(CharacterBase::resumeAction), buffStayTime);
+		scheduleOnce(schedule_selector(CharacterBase::resumeActionLua), buffStayTime);
 		scheduleOnce(schedule_selector(CharacterBase::disableBuff), buffStayTime);
 		setBuffEffect(_attackType);
 
-		changeAction();
+		if (!LuaAI::changeAction(this))
+			changeAction();
 	}
 	else if (type == "gBuff")
 	{
@@ -2359,7 +2362,7 @@ void CharacterBase::setBuff(int buffValue)
 		{
 			if (_skillChangeBuffValue == 18 && hearts == 1)
 			{
-				scheduleOnce(schedule_selector(CharacterBase::resumeAction), buffStayTime);
+				scheduleOnce(schedule_selector(CharacterBase::resumeActionLua), buffStayTime);
 			}
 		}
 		changeAction2();
@@ -2995,7 +2998,7 @@ void CharacterBase::fireActionResume()
 {
 	if (BuffSystem::onActionResume(this))
 		return;
-	setActionResume();
+	doActionResume();
 }
 
 bool CharacterBase::luaAiLockBegin(bool (&saved)[6])
@@ -3063,6 +3066,18 @@ void CharacterBase::luaAiLockEnd(const bool (&saved)[6])
 	}
 }
 
+void CharacterBase::doActionResume()
+{
+	if (!LuaAI::setActionResume(this))
+		setActionResume();
+}
+
+void CharacterBase::resumeActionLua(float dt)
+{
+	if (!LuaAI::resumeAction(this, dt))
+		resumeAction(dt);
+}
+
 void CharacterBase::luaSummonTick()
 {
 	SummonSystem::tick(this);
@@ -3073,7 +3088,13 @@ void CharacterBase::setClone(int cloneTime)
 	// AiCompat.lua (#Clone): jika pemilik punya definisi untuk nilai setClone ini, pakai Ai Summon baru.
 	// Selain itu tetap memakai createClone() bawaan tiap karakter.
 	const SummonDef *luaDef = AiCompat::summonDef(getName(), cloneTime);
-	Hero *clone = luaDef ? SummonSystem::create(this, *luaDef) : createClone(cloneTime);
+	Hero *clone = nullptr;
+	if (luaDef)
+		clone = SummonSystem::create(this, *luaDef);
+	else if (!LuaAI::createClone(this, cloneTime, clone))
+		clone = createClone(cloneTime);
+	const int cloneOffset = _cloneOffset;
+	_cloneOffset = 32;
 	if (clone == nullptr)
 	{
 		CCLOG("Current character %s can not create clone", getName().c_str());
@@ -3090,7 +3111,7 @@ void CharacterBase::setClone(int cloneTime)
 		clone->setMaster(this);
 	}
 
-	clone->setPosition(Vec2(getPositionX() + (_isFlipped ? -32 : 32), getPositionY() - 1));
+	clone->setPosition(Vec2(getPositionX() + (_isFlipped ? -cloneOffset : cloneOffset), getPositionY() - 1));
 
 	if ((getName() == HeroEnum::SageNaruto || getName() == HeroEnum::Naruto) ||
 		(getName() == HeroEnum::RikudoNaruto && cloneTime == 10))
@@ -4820,7 +4841,7 @@ void CharacterBase::dead()
 
 		if (_controller->_state != State::DEAD)
 		{
-			_controller->unschedule(schedule_selector(CharacterBase::resumeAction));
+			_controller->unschedule(schedule_selector(CharacterBase::resumeActionLua));
 			_controller->idle();
 			_controller->_isArmored = false;
 		}
@@ -4834,7 +4855,7 @@ void CharacterBase::dead()
 	}
 	else
 	{
-		setActionResume();
+		doActionResume();
 	}
 
 	removeLostBlood(0.1f);
@@ -4980,6 +5001,7 @@ void CharacterBase::checkActionFinish(float dt)
 
 void CharacterBase::dealloc()
 {
+	LuaAI::forget(this);
 }
 
 void CharacterBase::reborn(float dt)

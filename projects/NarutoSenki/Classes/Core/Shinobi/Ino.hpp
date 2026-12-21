@@ -224,7 +224,7 @@ class Ino : public Hero
 
 	void setActionResume() override
 	{
-		unschedule(schedule_selector(Ino::resumeAction));
+		unschedule(schedule_selector(CharacterBase::resumeActionLua));
 
 		releaseControlled();
 

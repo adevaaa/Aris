@@ -195,7 +195,7 @@ class Choji : public Hero
 
 	void setActionResume() override
 	{
-		unschedule(schedule_selector(Choji::resumeAction));
+		unschedule(schedule_selector(CharacterBase::resumeActionLua));
 
 		setNAttackValue(getNAttackValue() - 460);
 		_nAttackRangeX = 16;

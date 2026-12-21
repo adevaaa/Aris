@@ -246,7 +246,7 @@ class Hidan : public Hero
 
 	void setActionResume() override
 	{
-		unschedule(schedule_selector(Hidan::resumeAction));
+		unschedule(schedule_selector(CharacterBase::resumeActionLua));
 
 		resumeAction(0);
 	}

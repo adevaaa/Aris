@@ -517,6 +517,14 @@ public:
 		return BuffConfig::defsFor(owner);
 	}
 
+	// ---- #WalkLoading: jumlah frame jalan di layar loading (0 = hitung otomatis dari atlas) ----
+	static int walkLoadingFrames(const std::string &name)
+	{
+		ensureLoaded();
+		auto it = rawWalkLoading().find(name);
+		return it == rawWalkLoading().end() ? 0 : it->second;
+	}
+
 	// ---- #EffectsBuff ----
 	static const EffectDef *effectDef(const std::string &owner, const std::string &key)
 	{
@@ -582,12 +590,19 @@ public:
 		SummonConfig::clear();
 		BuffConfig::clear();
 		EffectConfig::clear();
+		rawWalkLoading().clear();
 		rawCatchMap().clear();
 		loaded() = false;
 		ensureLoaded();
 	}
 
 private:
+	static std::unordered_map<std::string, int> &rawWalkLoading()
+	{
+		static std::unordered_map<std::string, int> map;
+		return map;
+	}
+
 	static std::unordered_map<std::string, std::string> &rawCatchMap()
 	{
 		static std::unordered_map<std::string, std::string> map;
@@ -1342,6 +1357,20 @@ private:
 						rawCatchMap()[ck] = cv;
 						CCLOG("[AiCompat] Catch %s -> ct_hit seperti %s", ck.c_str(), cv.c_str());
 					}
+				}
+				continue;
+			}
+			if (section == "walkloading")
+			{
+				auto weq = line.find('=');
+				if (weq != std::string::npos)
+				{
+					std::string wk = unquote(line.substr(0, weq));
+					int wv = atoi(unquote(line.substr(weq + 1)).c_str());
+					if (!wk.empty() && wv > 0 && wv <= 99)
+						rawWalkLoading()[wk] = wv;
+					else
+						CCLOG("[AiCompat] WalkLoading dilewati: %s", line.c_str());
 				}
 				continue;
 			}

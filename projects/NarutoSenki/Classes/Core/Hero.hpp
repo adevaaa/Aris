@@ -42,6 +42,9 @@ public:
 		CC_SAFE_RELEASE(skill3Array);
 		CC_SAFE_RELEASE(skill4Array);
 		CC_SAFE_RELEASE(skill5Array);
+		for (auto &kv : _xmlExtraArrays)
+			CC_SAFE_RELEASE(kv.second);
+		_xmlExtraArrays.clear();
 		CC_SAFE_RELEASE(_luaXml);
 	}
 
@@ -251,6 +254,24 @@ public:
 			break;
 		}
 
+		// action XML lain (skill06/07, skill13..skill20) disimpan agar bisa dipakai self:setAction di LuaAI
+		for (auto &kv : _xmlExtraArrays)
+			CC_SAFE_RELEASE(kv.second);
+		_xmlExtraArrays.clear();
+		for (int xi = 13; xi < (int)animationArray->count(); ++xi)
+		{
+			if (xi >= 15 && xi <= 19) // sudah punya array bernama (skillSPC5/4/1/2/3Array)
+				continue;
+			CCArray *act = (CCArray *)(animationArray->objectAtIndex(xi));
+			if (!act || act->count() < 2)
+				continue;
+			CCArray *arr = (CCArray *)(act->objectAtIndex(1));
+			if (!arr)
+				continue;
+			arr->retain();
+			_xmlExtraArrays[xi] = arr;
+		}
+
 		_isArmored = false;
 		if (name == HeroEnum::Kiba)
 		{
@@ -285,6 +306,11 @@ public:
 
 		initAction();
 		CCNotificationCenter::sharedNotificationCenter()->addObserver(this, callfuncO_selector(CharacterBase::acceptAttack), "acceptAttack", nullptr);
+
+		// lua/class/AI/Shinobi/<Nama>.lua: fungsi onHUDInitialized(self) dijalankan begitu HUD siap
+		if (LuaAI::has(this, "onHUDInitialized"))
+			getGameLayer()->onHUDInitialized([this]()
+											 { LuaAI::call(this, "onHUDInitialized"); });
 	}
 
 	void initAction()
@@ -488,6 +514,8 @@ public:
 	virtual void dealloc()
 	{
 		BuffSystemOnDead(this);
+		LuaAI::call(this, "onDealloc");
+		LuaAI::forget(this);
 		CCNotificationCenter::sharedNotificationCenter()->removeAllObservers(this);
 		stopAllActions();
 		_state = State::DEAD;
@@ -580,7 +608,9 @@ public:
 		const bool anyAiLock = luaAiLockBegin(aiLocked);
 
 		// Not check nullable reference
-		aiHandler();
+		// lua/class/AI/Shinobi/<Nama>.lua (fungsi perform) menggantikan AI C++ bila ada
+		if (!LuaAI::perform(this))
+			aiHandler();
 		// proxy->perform(this);
 
 		if (anyAiLock)

@@ -1,5 +1,6 @@
 #pragma once
 #include <chrono>
+#include <unordered_map>
 #include "Core/Utils/Parser.hpp"
 #include "Data/UnitData.h"
 #include "Effect.h"
@@ -27,6 +28,27 @@ enum class State : uint16_t
 class HPBar;
 class Hero;
 struct SummonDef;
+struct lua_State;
+
+// AI / aksi karakter dalam Lua (lua/class/AI/Shinobi/<NamaKarakter>.lua). Implementasi: Systems/LuaAI.hpp
+class LuaAI
+{
+public:
+	static void reload();
+	static void forget(CharacterBase *self);
+	static bool perform(Hero *hero);
+	static bool changeAction(CharacterBase *self);
+	static bool resumeAction(CharacterBase *self, float dt);
+	static bool createClone(CharacterBase *self, int cloneTime, Hero *&out);
+	static bool setActionResume(CharacterBase *self);
+	static bool has(CharacterBase *self, const char *fn);	// modul Lua karakter ini punya fungsi fn
+	static bool call(CharacterBase *self, const char *fn);	// jalankan fn(self); false bila tidak ada / error
+
+private:
+	static int moduleRef(lua_State *L, const std::string &name);
+	static bool callModule(CharacterBase *self, const char *fn, bool hasArg, double arg, CharacterBase **retChar);
+	static void ensureMeta(lua_State *L);
+};
 
 class CharacterBase : public Sprite
 {
@@ -34,6 +56,7 @@ friend class CommandSystem;
 friend class SummonSystem;
 friend class SkillLock;
 friend class BuffSystem;
+friend class LuaAI;
 
 using ActionMap = Map<ActionFlag, FiniteTimeAction *>;
 
@@ -72,6 +95,7 @@ public:
 
 	// buff
 	uint32_t			_healBuffValue;
+	int					_cloneOffset = 32; // jarak spawn clone dari pemilik (px); setCloneOffset() di Lua, kembali 32 setelah setClone
 	string				_groupBuffType; // attackType saat GroupHeal/GroupBuff dipasang (#EffectsBuff)
 	uint32_t			_dehealBuffValue;
 	uint32_t			_powerUPBuffValue;
@@ -100,6 +124,7 @@ public:
 	bool				_isSuicide;
 
 	bool				_isSticking;
+	bool				_noLuaAI = false; // klon yang harus memakai AI C++
 	bool				_isPausing;
 
 	Vec2				_markPoint;
@@ -336,6 +361,8 @@ private:
 	changeGroupBy(const vector<T *> &list);
 public:
 	virtual void		resumeAction(float dt);
+	void				doActionResume(); // setActionResume() milik Lua bila ada, selain itu versi C++
+	void				resumeActionLua(float dt); // dipasang di scheduler; memakai resumeAction() Lua bila ada
 	virtual void		setActionResume();
 	void				setActionResume2();
 	void				reCatched(float dt);
@@ -415,6 +442,9 @@ public:
 	CCArray*			skillSPC3Array;
 	CCArray*			skillSPC4Array;
 	CCArray*			skillSPC5Array;
+	// Action XML yang tidak punya array bernama: indeks 13,14 (skill06/07) dan 20.. (skill13..skill20).
+	// Diisi Hero::setID, dipakai self:setAction(...) di LuaAI. Key = indeks action di XML.
+	std::unordered_map<int, CCArray*> _xmlExtraArrays;
 
 
 	virtual void		dealloc();
