@@ -1096,6 +1096,7 @@ void LuaAI::ensureMeta(lua_State *L)
 	LUAAI_GET_BOOL("isNotTower", c->isNotTower())
 	LUAAI_GET_BOOL("isOnlySkillLocked", c->_isOnlySkillLocked)
 	LUAAI_GET_BOOL("isOugis2Game", getGameLayer()->_isOugis2Game)
+	LUAAI_GET_BOOL("hasBuff", c->_luaBuff != nullptr)	// buff #Buff sedang aktif
 	LUAAI_GET_BOOL("canSkill1", c->_isCanSkill1)
 	LUAAI_GET_BOOL("canSkill2", c->_isCanSkill2)
 	LUAAI_GET_BOOL("canSkill3", c->_isCanSkill3)
