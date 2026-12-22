@@ -2839,13 +2839,13 @@ void CharacterBase::setBullet(const string &requestedBullet)
 	// aiName menentukan perilaku di bawah, resName adalah data xml yang dimuat.
 	const string aiName = AiCompat::resolveBulletFor(requestedBullet, getName(), _master ? _master->getName() : string());
 	string resName = aiName;
-	if (aiName != requestedBullet && AiCompat::projectileXmlExists(requestedBullet))
+	if (aiName != requestedBullet && AiCompat::projectileXmlExists(requestedBullet, rootName()))
 	{
 		resName = requestedBullet;
 	}
 
 	auto bullet = Bullet::create();
-	bullet->setID(resName, Role::Bullet, _group);
+	bullet->setID(resName, Role::Bullet, _group, rootName());
 	if (bullet->_loadFailed)
 		return;
 	if (aiName != requestedBullet)
@@ -2937,7 +2937,7 @@ void CharacterBase::setBulletGroup(float dt)
 		auto bullet = Bullet::create();
 		float rangeX = 0;
 
-		bullet->setID("HugeSRK", Role::Bullet, _group);
+		bullet->setID("HugeSRK", Role::Bullet, _group, rootName());
 		if (bullet->_loadFailed)
 			continue;
 		rangeX = 76;
@@ -3194,17 +3194,43 @@ void CharacterBase::setMon(const string &requestedMon)
 {
 	// AiCompat.lua: alias nama mon -> AI (mis. Chibaku = JibakuEX)
 	// aiName menentukan perilaku/AI di bawah, resName menentukan data xml yang dimuat.
-	const string aiName = AiCompat::resolveMonFor(requestedMon, getName(), _master ? _master->getName() : string());
+	const string folder = rootName();
+	const string creatorMaster = _master ? _master->getName() : string();
+	string aiName = AiCompat::resolveMonFor(requestedMon, getName(), creatorMaster);
 	string resName = aiName;
-	if (aiName != requestedMon && AiCompat::monXmlExists(requestedMon))
+	if (AiCompat::monXmlExists(requestedMon, folder))
 	{
 		resName = requestedMon;
+	}
+
+	// AI dari tag Idle: <p type="attackType">FakeItachi</p>. Entri #Monster tetap diutamakan.
+	AiCompat::xmlAiMap().erase(resName);
+	const bool hasEntry = AiCompat::hasMonAlias(requestedMon) && AiCompat::aliasAppliesTo(requestedMon, getName(), creatorMaster);
+	if (!hasEntry && resName == requestedMon && AiCompat::monXmlExists(requestedMon, folder))
+	{
+		CCArray *actions = CCArray::create();
+		if (KTools::readXMLToArray(AiCompat::unitPath("Mon", requestedMon, folder), actions) && actions->count() > 0)
+		{
+			CCArray *idle = (CCArray *)(actions->objectAtIndex(0));
+			CCArray *data = idle->count() > 0 ? (CCArray *)(idle->objectAtIndex(0)) : nullptr;
+			if (data && data->count() > 0)
+			{
+				const string tag = ((CCDictionary *)(data->objectAtIndex(0)))->valueForKey("attackType")->m_sString;
+				// jenis serangan (aAttack, o_hit, ...) bukan nama AI
+				if (!tag.empty() && tag != requestedMon && tag != "none" &&
+					tag.find("Attack") == string::npos && tag.find("_hit") == string::npos)
+				{
+					aiName = tag;
+					AiCompat::xmlAiMap()[resName] = tag;
+				}
+			}
+		}
 	}
 
 	float monsterStayTime = _attackRangeY;
 
 	auto monster = Monster::create();
-	monster->setID(resName, Role::Mon, _group);
+	monster->setID(resName, Role::Mon, _group, folder);
 	if (monster->_loadFailed)
 		return;
 	if (aiName != requestedMon)
@@ -3611,11 +3637,11 @@ void CharacterBase::setMonPer(float dt)
 
 	if (getName() == HeroEnum::Deidara)
 	{
-		monster->setID("Spider", Role::Mon, _group);
+		monster->setID("Spider", Role::Mon, _group, rootName());
 	}
 	else if (getName() == HeroEnum::Sai)
 	{
-		monster->setID("Mouse", Role::Mon, _group);
+		monster->setID("Mouse", Role::Mon, _group, rootName());
 		setSound("Audio/Sai/ink_mouse.ogg");
 	}
 
@@ -3641,7 +3667,7 @@ void CharacterBase::setTrap(const string &requestedTrap)
 	// aiName menentukan perilaku, trapName adalah data xml yang dimuat.
 	const string aiName = AiCompat::resolveTrapFor(requestedTrap, getName(), _master ? _master->getName() : string());
 	string trapName = aiName;
-	if (aiName != requestedTrap && AiCompat::trapXmlExists(requestedTrap, aiName == SkillEnum::KageBom))
+	if (aiName != requestedTrap && AiCompat::trapXmlExists(requestedTrap, aiName == SkillEnum::KageBom, rootName()))
 	{
 		trapName = requestedTrap;
 	}
@@ -3686,7 +3712,7 @@ void CharacterBase::setTrap(const string &requestedTrap)
 				{
 					auto trap = Bullet::create();
 					trap->_master = this;
-					trap->setID(trapName, Role::Mon, _group);
+					trap->setID(trapName, Role::Mon, _group, rootName());
 					if (trap->_loadFailed)
 						continue;
 					trap->setAnchorPoint(Vec2(0.5, 0));
@@ -3702,7 +3728,7 @@ void CharacterBase::setTrap(const string &requestedTrap)
 					{
 						auto trap = Bullet::create();
 						trap->_master = this;
-						trap->setID(trapName, Role::Mon, _group);
+						trap->setID(trapName, Role::Mon, _group, rootName());
 						if (trap->_loadFailed)
 							continue;
 						trap->setAnchorPoint(Vec2(0.5, 0));
@@ -3717,7 +3743,7 @@ void CharacterBase::setTrap(const string &requestedTrap)
 				{
 					auto trap = Bullet::create();
 					trap->_master = this;
-					trap->setID(trapName, Role::Mon, _group);
+					trap->setID(trapName, Role::Mon, _group, rootName());
 					if (trap->_loadFailed)
 						continue;
 					trap->setAnchorPoint(Vec2(0.5, 0));
@@ -3739,7 +3765,7 @@ void CharacterBase::setTrap(const string &requestedTrap)
 					{
 						auto trap = Bullet::create();
 						trap->_master = this;
-						trap->setID(trapName, Role::Mon, _group);
+						trap->setID(trapName, Role::Mon, _group, rootName());
 						if (trap->_loadFailed)
 							continue;
 						trap->setPosition(Vec2(getPositionX() + (_isFlipped ? -112 : 112), getPositionY() + (48 - i * 24)));
@@ -3755,7 +3781,7 @@ void CharacterBase::setTrap(const string &requestedTrap)
 					{
 						auto trap = Bullet::create();
 						trap->_master = this;
-						trap->setID(trapName, Role::Mon, _group);
+						trap->setID(trapName, Role::Mon, _group, rootName());
 						if (trap->_loadFailed)
 							continue;
 						trap->setPosition(Vec2(getPositionX() + (_isFlipped ? -80 : 80), getPositionY() + (32 - i * 24)));
@@ -3769,7 +3795,7 @@ void CharacterBase::setTrap(const string &requestedTrap)
 				{
 					auto trap = Bullet::create();
 					trap->_master = this;
-					trap->setID(trapName, Role::Mon, _group);
+					trap->setID(trapName, Role::Mon, _group, rootName());
 					if (trap->_loadFailed)
 						continue;
 					trap->setPosition(Vec2(getPositionX() + (_isFlipped ? -48 : 48), getPositionY() + 22));
@@ -3794,7 +3820,7 @@ void CharacterBase::setTrap(const string &requestedTrap)
 				{
 					auto trap = Monster::create();
 					trap->setMaster(this);
-					trap->setID(trapName, Role::Mon, getGroup());
+					trap->setID(trapName, Role::Mon, getGroup(), rootName());
 					if (trap->_loadFailed)
 						continue;
 					trap->setPosition(Vec2(hero->getPositionX(), hero->getPositionY()));
@@ -3813,7 +3839,7 @@ void CharacterBase::setTrap(const string &requestedTrap)
 			auto trap = Bullet::create();
 			trap->setAnchorPoint(Vec2(0.5f, 0));
 			trap->setMaster(this);
-			trap->setID(trapName, Role::Mon, getGroup());
+			trap->setID(trapName, Role::Mon, getGroup(), rootName());
 			if (trap->_loadFailed)
 				continue;
 

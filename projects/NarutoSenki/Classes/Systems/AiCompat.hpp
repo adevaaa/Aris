@@ -108,16 +108,36 @@ public:
 		return monsterMap().find(monName) != monsterMap().end();
 	}
 
-	// true jika Resources/Unit/Mon/<monName>.xml ada (tanpa memunculkan pesan error).
-	static bool monXmlExists(const std::string &monName)
+	// Folder master: Unit/<kind>/<folder>/<name>.xml dipakai bila ada, selain itu Unit/<kind>/<name>.xml
+	static std::string unitPath(const char *kind, const std::string &name, const std::string &folder)
 	{
-		std::string path = "Unit/Mon/" + monName + ".xml";
+		const std::string base = std::string("Unit/") + kind + "/";
+		if (!folder.empty())
+		{
+			const std::string own = base + folder + "/" + name + ".xml";
+			if (FileUtils::sharedFileUtils()->isFileExist(own.c_str()))
+				return own;
+		}
+		return base + name + ".xml";
+	}
+
+	// true jika XML mon ada, di folder master atau di Unit/Mon (tanpa pesan error).
+	static bool monXmlExists(const std::string &monName, const std::string &folder = "")
+	{
+		const std::string path = unitPath("Mon", monName, folder);
 		unsigned long size = 0;
 		unsigned char *data = FileUtils::sharedFileUtils()->getFileData(path.c_str(), "r", &size);
 		if (!data)
 			return false;
 		delete[] data;
 		return true;
+	}
+
+	// AI dari tag Idle di XML mon (diisi setMon)
+	static std::unordered_map<std::string, std::string> &xmlAiMap()
+	{
+		static std::unordered_map<std::string, std::string> map;
+		return map;
 	}
 
 	// Nama bullet yang dipakai untuk perilaku/AI (section #Bullets). Tanpa alias -> `bulletName` itu sendiri.
@@ -160,9 +180,9 @@ public:
 	}
 
 	// true jika data trap ada: Unit/Mon/<nama>.xml (trap monster) atau Unit/Projectile/<nama>.xml (trap bullet).
-	static bool trapXmlExists(const std::string &trapName, bool isMonster)
+	static bool trapXmlExists(const std::string &trapName, bool isMonster, const std::string &folder = "")
 	{
-		return isMonster ? monXmlExists(trapName) : projectileXmlExists(trapName);
+		return isMonster ? monXmlExists(trapName, folder) : projectileXmlExists(trapName, folder);
 	}
 
 	// true jika `name` berperilaku sebagai `base`, baik namanya sendiri maupun lewat alias
@@ -175,6 +195,9 @@ public:
 		// Unit yang dideklarasikan di #Kugutsu/#Kuchiyose/#Ninja ("WhiteZetsu = Karasu") berperilaku seperti AI-nya,
 		// sehingga pengecekan "sudah ada Karasu?" di AI Kankuro dll. ikut mengenalinya.
 		if (SummonConfig::unit(name) && resolveSummonAI(name) == base)
+			return true;
+		auto xit = xmlAiMap().find(name);
+		if (xit != xmlAiMap().end() && xit->second == base)
 			return true;
 		if (!hasAliases())
 			return false;
@@ -236,9 +259,9 @@ public:
 	}
 
 	// true jika Resources/Unit/Projectile/<bulletName>.xml ada.
-	static bool projectileXmlExists(const std::string &bulletName)
+	static bool projectileXmlExists(const std::string &bulletName, const std::string &folder = "")
 	{
-		std::string path = "Unit/Projectile/" + bulletName + ".xml";
+		std::string path = unitPath("Projectile", bulletName, folder);
 		unsigned long size = 0;
 		unsigned char *data = FileUtils::sharedFileUtils()->getFileData(path.c_str(), "r", &size);
 		if (!data)

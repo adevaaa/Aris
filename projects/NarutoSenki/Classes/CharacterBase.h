@@ -491,6 +491,14 @@ public:
 	void				setTransform();
 	void				doLuaTransform(float dt);
 	// Nama alias jika dibuat lewat alias AiCompat.lua, selain itu nama data (getName()).
+	// nama master paling atas: dipakai sebagai folder XML Mon / Projectile / Trap
+	string				rootName()
+	{
+		CharacterBase *r = this;
+		for (int i = 0; i < 8 && r->_master && r->_master != r; ++i)
+			r = r->_master;
+		return r->getName();
+	}
 	string				aliasOrName() { return _aliasName.empty() ? getName() : _aliasName; }
 	void				setOugis();
 

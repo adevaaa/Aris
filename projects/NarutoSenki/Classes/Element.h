@@ -11,7 +11,7 @@ public:
 
 	bool init();
 	void initAction();
-	void setID(const string &name, Role role, Group group);
+	void setID(const string &name, Role role, Group group, const string &folder = "");
 	void setHPbar();
 	void changeHPbar();
 	void setDirectMove(int length, float delay, bool isReverse);

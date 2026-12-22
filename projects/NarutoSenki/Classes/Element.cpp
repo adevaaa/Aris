@@ -26,7 +26,7 @@ bool Monster::init()
 	return true;
 }
 
-void Monster::setID(const string &name, Role role, Group group)
+void Monster::setID(const string &name, Role role, Group group, const string &folder)
 {
 	clearActionData();
 	setName(name);
@@ -34,7 +34,7 @@ void Monster::setID(const string &name, Role role, Group group)
 	setGroup(group);
 
 	CCArray *animationArray = CCArray::create();
-	auto filePath = format("Unit/Mon/{}.xml", name);
+	auto filePath = AiCompat::unitPath("Mon", name, folder);
 	if (!KTools::readXMLToArray(filePath, animationArray) ||
 		!KTools::validateUnitXml(filePath, animationArray, {0, 1, 6, 7}))
 	{

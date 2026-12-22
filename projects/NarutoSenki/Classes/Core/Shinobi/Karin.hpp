@@ -149,7 +149,7 @@ class Karin : public Hero
 				auto trap = Bullet::create();
 				trap->setAnchorPoint(Vec2(0.5f, 0));
 				trap->setMaster(this);
-				trap->setID(trapType, Role::Mon, getGroup());
+				trap->setID(trapType, Role::Mon, getGroup(), rootName());
 				if (trap->_loadFailed)
 					continue;
 

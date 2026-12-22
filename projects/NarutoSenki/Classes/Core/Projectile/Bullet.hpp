@@ -18,7 +18,7 @@ public:
 		return true;
 	}
 
-	void setID(const string &name, Role role, Group group)
+	void setID(const string &name, Role role, Group group, const string &folder = "")
 	{
 		clearActionData();
 		setName(name);
@@ -26,7 +26,7 @@ public:
 		setGroup(group);
 
 		CCArray *animationArray = CCArray::create();
-		auto filePath = format("Unit/Projectile/{}.xml", name);
+		auto filePath = AiCompat::unitPath("Projectile", name, folder);
 		const bool needDead = AiCompat::behaviorIs(getName(), ProjectileEnum::Amaterasu);
 		if (!KTools::readXMLToArray(filePath, animationArray) ||
 			!(needDead ? KTools::validateUnitXml(filePath, animationArray, {0, 6, 7}) : KTools::validateUnitXml(filePath, animationArray, {0, 7})))
