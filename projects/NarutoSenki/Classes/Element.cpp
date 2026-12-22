@@ -194,7 +194,8 @@ void Monster::setAI(float dt)
 		}
 		return;
 	}
-	else if (AiCompat::behaviorIs(charName, SkillEnum::Mouse))
+	else if (AiCompat::behaviorIs(charName, SkillEnum::Mouse) ||
+			 AiCompat::behaviorIs(charName, SkillEnum::Kuroari))
 	{
 		if (notFindHero(0))
 			_mainTarget = nullptr;
@@ -293,6 +294,7 @@ void Monster::setAI(float dt)
 	else
 	{
 		if (AiCompat::behaviorIs(charName, "Rocket") ||
+		    AiCompat::behaviorIs(charName, "Kuroari") ||
 			AiCompat::behaviorIs(charName, "Spider") ||
 			AiCompat::behaviorIs(charName, "ClayBird"))
 		{
