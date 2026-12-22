@@ -89,6 +89,20 @@ public:
 		return cur;
 	}
 
+	// #Monster: "Nama = { AI, SpawnSet = n }" -> jarak spawn di depan pemilik (px); -1 = bawaan.
+	static int monSpawnSet(const std::string &monName)
+	{
+		ensureLoaded();
+		auto it = rawMonSpawnMap().find(monName);
+		return it == rawMonSpawnMap().end() ? -1 : it->second;
+	}
+
+	static std::unordered_map<std::string, int> &rawMonSpawnMap()
+	{
+		static std::unordered_map<std::string, int> map;
+		return map;
+	}
+
 	static bool hasMonAlias(const std::string &monName)
 	{
 		return monsterMap().find(monName) != monsterMap().end();
@@ -578,6 +592,7 @@ public:
 	static void reload()
 	{
 		rawMonsterMap().clear();
+		rawMonSpawnMap().clear();
 		rawBulletMap().clear();
 		rawTrapMap().clear();
 		rawAliasMaster().clear();
@@ -1472,6 +1487,26 @@ private:
 
 			if (section == "monster" || section == "mon" || section == "mons")
 			{
+				// bentuk { AI, SpawnSet = n } (satu baris); bentuk lama tetap berlaku
+				if (val.size() > 1 && val.front() == '{' && val.back() == '}')
+				{
+					const std::string body = val.substr(1, val.size() - 2);
+					std::string rest;
+					for (size_t start = 0; start <= body.size();)
+					{
+						auto comma = body.find(',', start);
+						if (comma == std::string::npos)
+							comma = body.size();
+						const std::string part = trim(body.substr(start, comma - start));
+						start = comma + 1;
+						auto peq = part.find('=');
+						if (peq != std::string::npos && lower(trim(part.substr(0, peq))) == "spawnset")
+							rawMonSpawnMap()[unquote(key)] = atoi(trim(part.substr(peq + 1)).c_str());
+						else if (!part.empty())
+							rest += (rest.empty() ? "" : ",") + part;
+					}
+					val = rest;
+				}
 				parseAlias(key, val, map, "Monster");
 			}
 		}

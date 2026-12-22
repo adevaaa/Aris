@@ -77,6 +77,7 @@ struct SummonDef
 	std::vector<int> lock;	 // skill owner terkunci selama clone hidup
 	std::vector<int> unlock; // skill owner terkunci tanpa clone, terbuka saat clone hidup
 	bool lockAll = false;	 // Skills = Lock
+	int spawnSet = -1; // SpawnSet = n: jarak spawn dari owner (px); -1 = bawaan
 
 	// Stride: tanpa musuh, clone berjalan maju menyusuri lane (stepOn, seperti Kurama), bukan mengikuti owner.
 	// Dengan Stride + Area, clone bolak-balik seperti Akamaru: maju sampai batas Area (dari owner), kembali, maju lagi.
@@ -380,6 +381,8 @@ private:
 				if (!hasType)
 					CCLOG("[AiCompat] Summon %s: type '%s' tidak dikenal (Ninja/Kugutsu/Kuchiyose)", owner.c_str(), v.c_str());
 			}
+			else if (k == "spawnset")
+				def.spawnSet = atoi(v.c_str());
 			else if (k == "id")
 				def.id = atoi(v.c_str());
 			else if (k == "closing")
@@ -403,18 +406,26 @@ private:
 				def.attack = parseSkillList(v);
 			else if (k == "setmonattack")
 			{
-				// "1 = skill01"  atau  "1 = skill01+skill02"
-				SummonDef::MonAttack ma;
+				// "n" = event n menjalankan skill n  |  "n = skillNN" (bentuk panjang) tetap berlaku
 				auto eq = v.find('=');
 				if (eq == std::string::npos)
-					ma.skills = parseSkillList(v);
+				{
+					for (int n : parseSkillList(v))
+					{
+						SummonDef::MonAttack ma;
+						ma.command = n;
+						ma.skills.push_back(n);
+						def.monAttack.push_back(ma);
+					}
+				}
 				else
 				{
+					SummonDef::MonAttack ma;
 					ma.command = atoi(trim(v.substr(0, eq)).c_str());
 					ma.skills = parseSkillList(v.substr(eq + 1));
+					if (ma.command > 0 && !ma.skills.empty())
+						def.monAttack.push_back(ma);
 				}
-				if (ma.command > 0 && !ma.skills.empty())
-					def.monAttack.push_back(ma);
 			}
 			else if (k == "lock")
 				def.lock = parseSkillList(v);

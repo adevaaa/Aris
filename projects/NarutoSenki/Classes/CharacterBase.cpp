@@ -3097,7 +3097,7 @@ void CharacterBase::setClone(int cloneTime)
 		clone = SummonSystem::create(this, *luaDef);
 	else if (!LuaAI::createClone(this, cloneTime, clone))
 		clone = createClone(cloneTime);
-	const int cloneOffset = _cloneOffset;
+	const int cloneOffset = luaDef && luaDef->spawnSet >= 0 ? luaDef->spawnSet : _cloneOffset;
 	_cloneOffset = 32;
 	if (clone == nullptr)
 	{
@@ -3598,6 +3598,11 @@ void CharacterBase::setMon(const string &requestedMon)
 	{
 		getGameLayer()->addChild(monster, -monster->getPositionY());
 	}
+
+	// #Monster SpawnSet: menimpa jarak depan/belakang bawaan (tinggi tetap), ikut flipped
+	const int spawnSet = AiCompat::monSpawnSet(requestedMon);
+	if (spawnSet >= 0)
+		monster->setPositionX(getPositionX() + (_isFlipped ? -spawnSet : spawnSet));
 }
 
 void CharacterBase::setMonPer(float dt)
