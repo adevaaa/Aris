@@ -194,10 +194,15 @@ void Monster::setAI(float dt)
 		}
 		return;
 	}
-	else if (AiCompat::behaviorIs(charName, SkillEnum::Mouse) ||
-			 AiCompat::behaviorIs(charName, SkillEnum::Kuroari))
+	else if (AiCompat::behaviorIs(charName, SkillEnum::Mouse))
 	{
 		if (notFindHero(0))
+			_mainTarget = nullptr;
+	}
+	else if (AiCompat::behaviorIs(charName, SkillEnum::Monkey2) ||
+	         AiCompat::behaviorIs(charName, SkillEnum::Kuroari))
+	{
+		if (notFindHero(10000))
 			_mainTarget = nullptr;
 	}
 	else if (AiCompat::behaviorIs(charName, SkillEnum::Spider) ||
@@ -294,6 +299,7 @@ void Monster::setAI(float dt)
 	else
 	{
 		if (AiCompat::behaviorIs(charName, "Rocket") ||
+	     	AiCompat::behaviorIs(charName, "Monkey2") ||
 		    AiCompat::behaviorIs(charName, "Kuroari") ||
 			AiCompat::behaviorIs(charName, "Spider") ||
 			AiCompat::behaviorIs(charName, "ClayBird"))

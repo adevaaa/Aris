@@ -839,6 +839,15 @@ void CharacterBase::acceptAttack(Ref *object)
 												scheduleOnce(schedule_selector(CharacterBase::reCatched), 0.9f);
 											}
 										}
+										else if (AiCompat::behaviorIs(ctName, SkillEnum::Monkey2))
+										{
+											if (hardHurt(1500, false, false, true, false))
+											{
+												attacker->_isCatchOne = true;
+												setPosition(Vec2(attacker->getPositionX(), attacker->getPositionY() + 1));
+												getGameLayer()->reorderChild(this, -getPositionY());
+											}
+										}
 										else if (ctMasterIs(HeroEnum::Shikamaru))
 										{
 											bool underAttack = false;
