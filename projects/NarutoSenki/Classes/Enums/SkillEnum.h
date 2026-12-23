@@ -40,6 +40,7 @@ namespace SkillEnum
 	mk_const(Kuroari);
 	mk_const(LeeBom);
 	mk_const(Mine);
+	mk_const(Monkey2);
 	mk_const(Mouse);
 	mk_const(Paku);
 	mk_const(PaperRain);
