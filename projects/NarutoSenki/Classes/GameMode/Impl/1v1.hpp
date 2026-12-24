@@ -56,7 +56,7 @@ public:
 						for (int i = 1; i < 6; i++)
 							hero->changeHPbar();
 						hero->setHPValue(hero->getMaxHP());
-						hero->increaseAllCkrs(25000);
+						hero->increaseAllCkrs(50000);
 						hero->setRebornTime(10);
 
 						if (hero->isPlayer())
