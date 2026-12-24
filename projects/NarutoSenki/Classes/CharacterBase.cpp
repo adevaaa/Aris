@@ -4001,6 +4001,9 @@ void CharacterBase::setTransform()
 	auto oldNAttackValue = getNAttackValue();
 	auto oldMaxHP = getMaxHP();
 	auto oldHP = getHP();
+	// Hero::setID mengosongkan chakra, jadi simpan dulu
+	auto oldCKR = getCKR();
+	auto oldCKR2 = getCKR2();
 
 	// NOTE: Update HudLayer logic was moved to Hero::setID
 	if (getName() == HeroEnum::Naruto)
@@ -4021,6 +4024,13 @@ void CharacterBase::setTransform()
 	setNAttackValue(oldNAttackValue);
 	setMaxHPValue(oldMaxHP, false);
 	setHPValue(oldHP);
+	setCKR(oldCKR);
+	setCKR2(oldCKR2);
+	if (isPlayer())
+	{
+		getGameLayer()->setCKRLose(false);
+		getGameLayer()->setCKRLose(true);
+	}
 
 	if (_hpBar)
 	{
