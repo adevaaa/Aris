@@ -3,6 +3,28 @@
 
 class Sakura : public Hero
 {
+	bool onCBuff(float buffStayTime) override
+	{
+		// hanya Sakura asli; karakter kustom ber-AI Sakura tetap seperti sebelumnya
+		if (getName() != HeroEnum::Sakura)
+			return false;
+
+		if (_skillChangeBuffValue == 17)
+		{
+			scheduleOnce(schedule_selector(CharacterBase::resumeActionLua), buffStayTime);
+		}
+		else if (_skillChangeBuffValue == 18)
+		{
+			unschedule(schedule_selector(CharacterBase::resumeActionLua));
+			setNAttackAction(createAnimation(nattackArray, 10, false, true));
+			scheduleOnce(schedule_selector(CharacterBase::resumeActionLua), buffStayTime);
+		}
+		return true;
+	}
+
+	bool healsSelfOnBuff() override { return getName() == HeroEnum::Sakura; }
+	bool isTowerPriorityTarget() override { return getName() == HeroEnum::Sakura; }
+
 	void perform() override
 	{
 		_mainTarget = nullptr;
@@ -158,12 +180,40 @@ class Sakura : public Hero
 	
 	void changeAction() override
 	{
+		// bonus tidak ditumpuk bila buff dipasang lagi sebelum habis
+		if (!_hasNAttackBonus)
+		{
+			setNAttackValue(getNAttackValue() + 200);
+			_hasNAttackBonus = true;
+		}
+		_nAttackRangeX = 16;
+		_nAttackRangeY = 48;
+
 		setNAttackAction(createAnimation(skillSPC1Array, 10, false, true));
 	}
 
 	void resumeAction(float dt) override
 	{
+		removeNAttackBonus();
 		setNAttackAction(createAnimation(nattackArray, 10, false, true));
 		CharacterBase::resumeAction(dt);
 	}
+
+	void setActionResume() override
+	{
+		removeNAttackBonus();
+		_skillChangeBuffValue = 0;
+	}
+
+	void removeNAttackBonus()
+	{
+		if (!_hasNAttackBonus)
+			return;
+		setNAttackValue(getNAttackValue() - 200);
+		_nAttackRangeX = 16;
+		_nAttackRangeY = 48;
+		_hasNAttackBonus = false;
+	}
+
+	bool _hasNAttackBonus = false;
 };

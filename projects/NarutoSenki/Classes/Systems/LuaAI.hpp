@@ -397,7 +397,7 @@ int LuaAI::moduleRef(lua_State *L, const std::string &name)
 
 // true bila fungsi ada dan berhasil dijalankan. retChar: hasil (proxy/nil) dibaca bila tidak null.
 // self hanya valid selama satu pemanggilan; error dicatat (maks 5 kali per unit) lengkap dengan traceback.
-bool LuaAI::callModule(CharacterBase *self, const char *fn, bool hasArg, double arg, CharacterBase **retChar)
+bool LuaAI::callModule(CharacterBase *self, const char *fn, bool hasArg, double arg, CharacterBase **retChar, bool *retBool)
 {
 	auto engine = LuaEngine::defaultEngine();
 	if (!engine)
@@ -436,7 +436,7 @@ bool LuaAI::callModule(CharacterBase *self, const char *fn, bool hasArg, double 
 		nargs = 2;
 	}
 
-	const int rc = lua_pcall(L, nargs, retChar ? 1 : 0, handler);
+	const int rc = lua_pcall(L, nargs, (retChar || retBool) ? 1 : 0, handler);
 	bool ok = rc == 0;
 	if (!ok)
 	{
@@ -450,6 +450,8 @@ bool LuaAI::callModule(CharacterBase *self, const char *fn, bool hasArg, double 
 	}
 	else if (retChar)
 		*retChar = luaAIToChar(L, -1);
+	else if (retBool)
+		*retBool = lua_toboolean(L, -1) != 0;
 
 	luaAIDropProxy(keeper);
 	lua_settop(L, top);
@@ -481,6 +483,11 @@ bool LuaAI::setActionResume(CharacterBase *self)
 bool LuaAI::call(CharacterBase *self, const char *fn)
 {
 	return callModule(self, fn, false, 0, nullptr);
+}
+
+bool LuaAI::query(CharacterBase *self, const char *fn, bool hasArg, double arg, bool &out)
+{
+	return callModule(self, fn, hasArg, arg, nullptr, &out);
 }
 
 bool LuaAI::has(CharacterBase *self, const char *fn)
@@ -946,6 +953,10 @@ void LuaAI::ensureMeta(lua_State *L)
 	LUAAI_M("cancelResumeAction",
 		c->unschedule(schedule_selector(CharacterBase::resumeAction));
 		c->unschedule(schedule_selector(CharacterBase::resumeActionLua));
+		return 0;)
+	// self:scheduleResume(detik): panggil resumeAction setelah `detik`
+	LUAAI_M("scheduleResume",
+		c->scheduleOnce(schedule_selector(CharacterBase::resumeActionLua), (float)luaL_checknumber(L, 2));
 		return 0;)
 	LUAAI_M("resetDefenseValue", c->resetDefenseValue((int)luaL_checknumber(L, 2)); return 0;)
 	LUAAI_M("knockDown", c->knockDown(); return 0;)

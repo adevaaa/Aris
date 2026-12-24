@@ -2280,18 +2280,17 @@ void CharacterBase::setBuff(int buffValue)
 					}
 				}
 			}
-			if (AiCompat::resolveChar(getName()) == HeroEnum::Neji)
-			{
-				_isArmored = true;
-			}
+			onHsBuffStart();
 		}
 	}
 	else if (type == "cBuff")
 	{
 		_skillChangeBuffValue = buffValue;
 
-		if (getName() == HeroEnum::Shino ||
-			getName() == HeroEnum::Sakura ||
+		if (onCBuffLua(buffStayTime))
+		{
+		}
+		else if (getName() == HeroEnum::Shino ||
 			getName() == HeroEnum::Sai ||
 			getName() == HeroEnum::Deidara)
 		{
@@ -2522,10 +2521,7 @@ void CharacterBase::disableBuff(float dt)
 		setSAttackValue3(getSAttackValue3() - _skillUPBuffValue);
 		_skillUPBuffValue = 0;
 
-		if (AiCompat::resolveChar(getName()) == HeroEnum::Neji)
-		{
-			_isArmored = false;
-		}
+		onSkillBuffEnd();
 		removeBuffEffect("sBuff");
 	}
 	else if (_skillBuffEffect)
@@ -2668,7 +2664,7 @@ void CharacterBase::healBuff(float dt)
 			}
 		}
 	}
-	else if (getName() == HeroEnum::Sakura ||
+	else if (healsSelfOnBuffLua() ||
 			 getName() == HeroEnum::Tsunade)
 	{
 		increaseHpAndUpdateUI(_healBuffValue);
@@ -3089,6 +3085,30 @@ void CharacterBase::resumeActionLua(float dt)
 {
 	if (!LuaAI::resumeAction(this, dt))
 		resumeAction(dt);
+}
+
+bool CharacterBase::onCBuffLua(float buffStayTime)
+{
+	bool result = false;
+	if (LuaAI::query(this, "onCBuff", true, buffStayTime, result))
+		return result;
+	return onCBuff(buffStayTime);
+}
+
+bool CharacterBase::healsSelfOnBuffLua()
+{
+	bool result = false;
+	if (LuaAI::query(this, "healsSelfOnBuff", false, 0, result))
+		return result;
+	return healsSelfOnBuff();
+}
+
+bool CharacterBase::isTowerPriorityTargetLua()
+{
+	bool result = false;
+	if (LuaAI::query(this, "isTowerPriorityTarget", false, 0, result))
+		return result;
+	return isTowerPriorityTarget();
 }
 
 void CharacterBase::luaSummonTick()
@@ -5330,7 +5350,7 @@ CharacterBase::findTargetEnemyBy(const vector<T *> &list, bool isTowerDected)
 				if (target->isHurtingTower)
 				{
 					if (target->getName() == HeroEnum::Choji ||
-						target->getName() == HeroEnum::Sakura)
+						target->isTowerPriorityTargetLua())
 					{
 						_mainTarget = target;
 						return true;

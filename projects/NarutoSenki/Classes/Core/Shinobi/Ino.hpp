@@ -78,15 +78,15 @@ class Ino : public Hero
 						return;
 					}
 
-					if (_isCanSkill2)
-					{
-						changeSide(sp);
-						attack(SKILL2);
-					}
-					else if (_isCanSkill3)
+					if (_isCanSkill3)
 					{
 						changeSide(sp);
 						attack(SKILL3);
+					}
+					else if (_isCanSkill2)
+					{
+						changeSide(sp);
+						attack(SKILL2);
 					}
 
 					return;
@@ -164,16 +164,19 @@ class Ino : public Hero
 		checkHealingState();
 	}
 
-	// Lepaskan semua hero yang sedang dikendalikan, lalu kembalikan kendali (currentPlayer, tombol skill, kamera) ke Ino.
-	void releaseControlled()
+	// Lepaskan hero yang dikendalikan unit ini, lalu kembalikan kendali (currentPlayer, tombol skill, kamera) ke Ino.
+	int releaseControlled()
 	{
 		auto gameLayer = getGameLayer();
 		const bool inoIsPlayer = isPlayer();
+		int released = 0;
 
 		for (auto hero : gameLayer->_CharacterArray)
 		{
-			if (!hero->_isControlled)
+			if (!hero->_isControlled || hero->getController() != this)
 				continue;
+
+			++released;
 
 			hero->_isControlled = false;
 			hero->setController(nullptr);
@@ -201,22 +204,25 @@ class Ino : public Hero
 			}
 		}
 
-		if (inoIsPlayer)
+		if (inoIsPlayer && released > 0)
 		{
 			gameLayer->currentPlayer = this;
 			gameLayer->getHudLayer()->updateSkillButtons();
 			gameLayer->getHudLayer()->syncSkillCooldowns();
 		}
+
+		return released;
 	}
 
 	void resumeAction(float dt) override
 	{
-		if (!_isArmored)
-			return;
-
-		releaseControlled();
-		if (_state != State::DEAD)
+		// tetap lepaskan korban walau unit sudah tidak armored
+		const int released = releaseControlled();
+		if ((released > 0 || _isArmored) && _state != State::DEAD)
 			idle();
+
+		if (!_isArmored && released == 0)
+			return;
 
 		_isArmored = false;
 		CharacterBase::resumeAction(dt);
@@ -225,6 +231,7 @@ class Ino : public Hero
 	void setActionResume() override
 	{
 		unschedule(schedule_selector(CharacterBase::resumeActionLua));
+		unschedule(schedule_selector(Ino::resumeAction));
 
 		releaseControlled();
 

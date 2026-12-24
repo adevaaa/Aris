@@ -41,12 +41,15 @@ public:
 	static bool resumeAction(CharacterBase *self, float dt);
 	static bool createClone(CharacterBase *self, int cloneTime, Hero *&out);
 	static bool setActionResume(CharacterBase *self);
+	// hook yang mengembalikan bool; true = fungsi Lua berjalan dan hasilnya ada di `out`
+	static bool query(CharacterBase *self, const char *fn, bool hasArg, double arg, bool &out);
 	static bool has(CharacterBase *self, const char *fn);	// modul Lua karakter ini punya fungsi fn
 	static bool call(CharacterBase *self, const char *fn);	// jalankan fn(self); false bila tidak ada / error
 
 private:
 	static int moduleRef(lua_State *L, const std::string &name);
-	static bool callModule(CharacterBase *self, const char *fn, bool hasArg, double arg, CharacterBase **retChar);
+	static bool callModule(CharacterBase *self, const char *fn, bool hasArg, double arg, CharacterBase **retChar,
+						   bool *retBool = nullptr);
 	static void ensureMeta(lua_State *L);
 };
 
@@ -518,6 +521,17 @@ public:
 	void				removeBuffEffect(const string &type);
 
 	void				disableBuff(float dt);
+	// hook buff: di-override oleh class karakter yang butuh efek tambahan
+	virtual void		onHsBuffStart() {}
+	virtual void		onSkillBuffEnd() {}
+	// true = cBuff sudah ditangani class karakter
+	virtual bool		onCBuff(float buffStayTime) { return false; }
+	virtual bool		healsSelfOnBuff() { return false; }
+	virtual bool		isTowerPriorityTarget() { return false; }
+	// versi Lua bila ada, selain itu virtual C++ di atas
+	bool				onCBuffLua(float buffStayTime);
+	bool				healsSelfOnBuffLua();
+	bool				isTowerPriorityTargetLua();
 	void				healBuff(float dt);
 	void				dehealBuff(float dt);
 
