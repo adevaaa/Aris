@@ -153,6 +153,7 @@ public:
 	// ---- Ai Summon (AiCompat.lua: #Clone), lihat Systems/SummonSystem.hpp ----
 	// Definisi yang membuat unit ini (null jika bukan summon buatan Lua).
 	const SummonDef*	_luaDef = nullptr;
+	std::unordered_map<int, double> _luaSkillReadyAt; // CD "Attack = skillNN" untuk skill04 ke atas
 	// Summon buatan Lua yang sedang hidup milik unit ini beserta definisinya.
 	std::vector<std::pair<CharacterBase*, const SummonDef*>> _luaSummons;
 	// Kunci skill dari lock / unlock / Skills = Lock. Indeks 1..5 = skill01..skill05.

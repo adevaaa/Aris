@@ -240,6 +240,51 @@ public:
 			c->setDeadAction(c->createAnimation(c->deadArray, 10, false, false));
 	}
 
+	// "Attack = skillNN" di #Summon untuk skill04 ke atas: jalankan aksi skillNN dari XML unit itu sendiri
+	// (animasi, jenis, damage, jarak, CD dari aksi itu). Slot skill01..03 tidak diubah.
+	// false = aksi tidak ada / tidak bisa dipakai, masih CD, atau musuh di luar jarak.
+	static bool playSkill(CharacterBase *c, int skillNN, const Vec2 &sp)
+	{
+		if (c->_state != State::IDLE && c->_state != State::WALK && c->_state != State::NATTACK)
+			return false;
+		if (skillNN <= 5 && c->_luaSkillLock[skillNN])
+			return false;
+
+		const double now = CharacterBase::nowSeconds();
+		auto ready = c->_luaSkillReadyAt.find(skillNN);
+		if (ready != c->_luaSkillReadyAt.end() && now < ready->second)
+			return false;
+
+		auto *xml = ensureXml(c);
+		CCArray *arr = frames(xml, skillNN);
+		string why;
+		if (!arr || !framesUsable(arr, why))
+		{
+			CCLOG("[SummonSystem] %s: skill%02d TIDAK dipakai (%s)", c->getName().c_str(), skillNN,
+				  arr ? why.c_str() : "aksi tidak ada atau kosong");
+			c->_luaSkillReadyAt[skillNN] = now + 3600; // jangan dicek / dicatat lagi tiap tik
+			return false;
+		}
+
+		string type;
+		uint32_t value = 0, cd = 0;
+		int rx = 0, ry = 0, cp = 0;
+		c->readData((CCArray *)actionAt(xml, skillNN)->objectAtIndex(0), type, value, rx, ry, cd, cp);
+		if (std::abs(sp.x) > std::max(rx, 16) || std::abs(sp.y) > std::max(ry, 32))
+			return false;
+
+		c->changeSide(sp);
+		c->_attackType = type;
+		c->_attackValue = value ? value : c->getNAttackValue();
+		c->_attackRangeX = rx;
+		c->_attackRangeY = ry;
+		c->stopAllActions();
+		c->_state = State::SATTACK;
+		c->_luaSkillReadyAt[skillNN] = now + cd;
+		c->runAction(c->createAnimation(arr, 10, false, true));
+		return true;
+	}
+
 private:
 	// XML karakter dibaca sekali dan disimpan di CharacterBase::_luaXml (dilepas di ~Hero).
 	static CCArray *ensureXml(CharacterBase *c)

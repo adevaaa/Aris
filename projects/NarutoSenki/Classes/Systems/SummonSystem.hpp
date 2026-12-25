@@ -181,6 +181,12 @@ public:
 		const Vec2 sp = t->getPosition() - c->getPosition();
 		for (int s : def->attack)
 		{
+			if (s > 3)
+			{
+				if (BuffSystem::playSkill(c, s, sp))
+					return;
+				continue;
+			}
 			ABType type;
 			if (!toABType(s, type) || !ready(c, s))
 				continue;
