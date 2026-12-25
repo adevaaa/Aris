@@ -1,5 +1,6 @@
 #pragma once
 #include "Element.h"
+#include "Systems/AiCompat.hpp"
 
 typedef std::function<void()> AIHandler;
 
@@ -174,10 +175,10 @@ public:
 		skill2Array = (CCArray *)(tmpAction->objectAtIndex(1));
 		skill2Array->retain();
 
-		if (name == "Kakashi")
+		if (AiCompat::formName(name) == "Kakashi")
 		{
 		}
-		else if (name == "Minato")
+		else if (AiCompat::formName(name) == "Minato")
 		{
 			_sAttack1isDouble = true;
 		}
@@ -273,11 +274,11 @@ public:
 		}
 
 		_isArmored = false;
-		if (name == HeroEnum::Kiba)
+		if (AiCompat::formName(name) == HeroEnum::Kiba)
 		{
 			_isArmored = true;
 		}
-		else if (name == HeroEnum::Kakuzu)
+		else if (AiCompat::formName(name) == HeroEnum::Kakuzu)
 		{
 			_heartEffect = Sprite::createWithSpriteFrameName("Heart_Effect_00");
 			_heartEffect->setPosition(Vec2(getContentSize().width + 40, 70));
@@ -520,7 +521,7 @@ public:
 		stopAllActions();
 		_state = State::DEAD;
 
-		if (!_monsterArray.empty() && getName() != HeroEnum::Minato)
+		if (!_monsterArray.empty() && formName() != HeroEnum::Minato)
 		{
 			// Salin lalu kosongkan dulu: heroMo->dealloc() memanggil _master->removeMon(this) yang menghapus
 			// elemen _monsterArray. Menghapus saat sedang diiterasi merusak iterator (force close).
@@ -681,17 +682,17 @@ public:
 	/** Character Macros */
 
 #define match_char_exp(_name, _fn, _name2, _fn2) \
-	if (getName() == _name)                      \
+	if (formName() == _name)                      \
 		_fn;                                     \
-	else if (getName() == _name2)                \
+	else if (formName() == _name2)                \
 		_fn2;
 
 #define match_char_exp3(_name, _fn, _name2, _fn2, _name3, _fn3)            \
-	match_char_exp(_name, _fn, _name2, _fn2) else if (getName() == _name3) \
+	match_char_exp(_name, _fn, _name2, _fn2) else if (formName() == _name3) \
 		_fn3;
 
 #define match_char_exp4(_name, _fn, _name2, _fn2, _name3, _fn3, _name4, _fn4)             \
-	match_char_exp3(_name, _fn, _name2, _fn2, _name3, _fn3) else if (getName() == _name4) \
+	match_char_exp3(_name, _fn, _name2, _fn2, _name3, _fn3) else if (formName() == _name4) \
 		_fn4;
 
 protected:

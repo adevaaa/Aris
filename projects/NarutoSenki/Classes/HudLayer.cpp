@@ -3,6 +3,15 @@
 #include "HudLayer.h"
 #include "MyUtils/CCShake.h"
 #include "Systems/AiCompat.hpp"
+#include "CCLuaEngine.h"
+#include <algorithm>
+#include <unordered_map>
+#include <vector>
+extern "C"
+{
+#include "lauxlib.h"
+#include "lua.h"
+}
 
 MiniIcon::MiniIcon()
 {
@@ -1063,6 +1072,235 @@ Sprite *HudLayer::createSPCReport(uint32_t killNum, int num)
 	return reportSPCSprite;
 }
 
+// ---- nama hero di laporan kill: teks, diatur di lua/hook/KillReport.lua (bagian rpf) ----
+struct RpfConfig
+{
+	string frame = "{}_rpf.png";
+	std::unordered_map<string, string> file, bind, names;
+	std::unordered_map<string, float> scale;
+	float defaultScale = 1;
+	string font = "Fonts/Roboto-Medium.ttf";
+	float size = 21;
+	ccColor3B color = ccc3(255, 255, 255);
+	bool glow = true;
+	ccColor3B glowColor = ccc3(138, 90, 32);
+	float blur = 5, intensity = 0.8f;
+	std::vector<string> strip;
+};
+
+// semua pembaca di bawah bekerja pada tabel di puncak stack
+static void readString(lua_State *L, const char *key, string &out)
+{
+	lua_getfield(L, -1, key);
+	if (lua_isstring(L, -1))
+		out = lua_tostring(L, -1);
+	lua_pop(L, 1);
+}
+
+static void readNumber(lua_State *L, const char *key, float &out)
+{
+	lua_getfield(L, -1, key);
+	if (lua_isnumber(L, -1))
+		out = (float)lua_tonumber(L, -1);
+	lua_pop(L, 1);
+}
+
+static void readColor(lua_State *L, const char *key, ccColor3B &out)
+{
+	lua_getfield(L, -1, key);
+	if (lua_istable(L, -1))
+	{
+		int v[3] = {out.r, out.g, out.b};
+		for (int i = 0; i < 3; ++i)
+		{
+			lua_rawgeti(L, -1, i + 1);
+			if (lua_isnumber(L, -1))
+				v[i] = (int)lua_tointeger(L, -1);
+			lua_pop(L, 1);
+		}
+		out = ccc3(v[0], v[1], v[2]);
+	}
+	lua_pop(L, 1);
+}
+
+template <typename F>
+static void readPairs(lua_State *L, const char *key, F each)
+{
+	lua_getfield(L, -1, key);
+	if (lua_istable(L, -1))
+	{
+		lua_pushnil(L);
+		while (lua_next(L, -2))
+		{
+			if (lua_type(L, -2) == LUA_TSTRING)
+				each(string(lua_tostring(L, -2)));
+			lua_pop(L, 1);
+		}
+	}
+	lua_pop(L, 1);
+}
+
+static void readRpf(lua_State *L, RpfConfig &c)
+{
+	readString(L, "frame", c.frame);
+	readPairs(L, "file", [&](const string &k) { if (lua_isstring(L, -1)) c.file[k] = lua_tostring(L, -1); });
+	readPairs(L, "bind", [&](const string &k) { if (lua_isstring(L, -1)) c.bind[k] = lua_tostring(L, -1); });
+	readNumber(L, "defaultScale", c.defaultScale);
+	readPairs(L, "scale", [&](const string &k) { if (lua_isnumber(L, -1)) c.scale[k] = (float)lua_tonumber(L, -1); });
+
+	lua_getfield(L, -1, "text");
+	if (lua_istable(L, -1))
+	{
+		readString(L, "font", c.font);
+		readNumber(L, "size", c.size);
+		readColor(L, "color", c.color);
+
+		lua_getfield(L, -1, "glow");
+		if (lua_istable(L, -1))
+		{
+			readColor(L, "color", c.glowColor);
+			readNumber(L, "blur", c.blur);
+			readNumber(L, "intensity", c.intensity);
+		}
+		else if (lua_isboolean(L, -1) && !lua_toboolean(L, -1))
+			c.glow = false;
+		lua_pop(L, 1);
+
+		lua_getfield(L, -1, "strip");
+		if (lua_istable(L, -1))
+		{
+			const int n = (int)lua_objlen(L, -1);
+			for (int i = 1; i <= n; ++i)
+			{
+				lua_rawgeti(L, -1, i);
+				if (lua_isstring(L, -1))
+					c.strip.push_back(lua_tostring(L, -1));
+				lua_pop(L, 1);
+			}
+		}
+		lua_pop(L, 1);
+
+		readPairs(L, "names", [&](const string &k) { if (lua_isstring(L, -1)) c.names[k] = lua_tostring(L, -1); });
+	}
+	lua_pop(L, 1);
+}
+
+static RpfConfig sRpfConfig;
+
+// Icons.setAll(config) dari Lua; hanya bagian `rpf` yang dipakai
+static int iconsSetAll(lua_State *L)
+{
+	luaL_checktype(L, 1, LUA_TTABLE);
+	lua_settop(L, 1);
+	lua_getfield(L, 1, "rpf");
+	if (lua_istable(L, -1))
+	{
+		sRpfConfig = RpfConfig();
+		readRpf(L, sRpfConfig);
+	}
+	return 0;
+}
+
+// dibaca sekali; kalau file tidak ada / salah, dipakai nilai bawaan di atas
+static const RpfConfig &rpfConfig()
+{
+	RpfConfig &cfg = sRpfConfig;
+	static bool loaded = false;
+	if (loaded)
+		return cfg;
+	loaded = true;
+
+	const char *path = "lua/hook/KillReport.lua";
+	auto engine = LuaEngine::defaultEngine();
+	unsigned long len = 0;
+	unsigned char *data = FileUtils::sharedFileUtils()->getFileData(path, "r", &len);
+	if (!engine || !data)
+	{
+		delete[] data;
+		return cfg;
+	}
+
+	lua_State *L = engine->getLuaStack()->getLuaState();
+	const int top = lua_gettop(L);
+	lua_newtable(L);
+	lua_pushcfunction(L, iconsSetAll);
+	lua_setfield(L, -2, "setAll");
+	lua_setglobal(L, "Icons");
+	if (luaL_loadbuffer(L, (const char *)data, len, "@lua/hook/KillReport.lua") != 0 ||
+		lua_pcall(L, 0, 0, 0) != 0)
+	{
+		CCLOG("[Icons] %s gagal dimuat, dipakai gaya bawaan", path);
+	}
+	lua_settop(L, top);
+	delete[] data;
+	return cfg;
+}
+
+static void replaceAll(string &s, const string &from, const string &to)
+{
+	for (auto pos = s.find(from); !from.empty() && pos != string::npos; pos = s.find(from, pos + to.size()))
+		s.replace(pos, from.size(), to);
+}
+
+// teks = nama frame hasil file / bind / frame, tanpa ".png" dan "_rpf", lalu kata `strip` dibuang
+static string rpfName(const RpfConfig &c, const string &unit)
+{
+	auto custom = c.names.find(unit);
+	if (custom != c.names.end())
+		return custom->second;
+
+	string name;
+	auto file = c.file.find(unit);
+	if (file != c.file.end())
+		name = file->second;
+	else
+	{
+		auto bind = c.bind.find(unit);
+		name = c.frame;
+		replaceAll(name, "{}", bind != c.bind.end() ? bind->second : unit);
+	}
+	replaceAll(name, ".png", "");
+	replaceAll(name, "_rpf", "");
+
+	for (const string &word : c.strip)
+	{
+		string cut = name;
+		replaceAll(cut, word, "");
+		if (!cut.empty())
+			name = cut;
+	}
+	return name;
+}
+
+static Sprite *createReportName(const string &unit)
+{
+	const RpfConfig &c = rpfConfig();
+	const string text = " " + rpfName(c, unit) + " ";
+
+	auto label = CCLabelTTF::create(text.c_str(), c.font.c_str(), c.size);
+	label->setColor(c.color);
+
+	if (c.glow && c.intensity > 0)
+	{
+		// glow: salinan teks tipis di 8 arah, di belakang teks utama
+		static const float kDirs[8][2] = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}, {0.7f, 0.7f}, {-0.7f, 0.7f}, {0.7f, -0.7f}, {-0.7f, -0.7f}};
+		const float radius = c.blur * 0.4f;
+		const auto size = label->getContentSize();
+		for (const auto &d : kDirs)
+		{
+			auto glow = CCLabelTTF::create(text.c_str(), c.font.c_str(), c.size);
+			glow->setColor(c.glowColor);
+			glow->setOpacity((GLubyte)(std::min(c.intensity, 1.0f) * 110));
+			glow->setPosition(Vec2(size.width / 2 + d[0] * radius, size.height / 2 + d[1] * radius));
+			label->addChild(glow, -1);
+		}
+	}
+
+	auto scale = c.scale.find(unit);
+	label->setScale(scale != c.scale.end() ? scale->second : c.defaultScale);
+	return label;
+}
+
 Sprite *HudLayer::createReport(const string &slayer, const string &dead, float &length)
 {
 	Sprite *reportSprite = Sprite::create();
@@ -1072,7 +1310,7 @@ Sprite *HudLayer::createReport(const string &slayer, const string &dead, float &
 	slain_p->setPosition(Vec2(0, 0));
 	reportSprite->addChild(slain_p);
 
-	Sprite *slain_pf = Sprite::createWithSpriteFrameName(format("{}_rpf.png", slayer).c_str());
+	Sprite *slain_pf = createReportName(slayer);
 	slain_pf->setPosition(Vec2(slain_p->getContentSize().width, 0));
 	slain_pf->setAnchorPoint(Vec2(0, 0.5f));
 	reportSprite->addChild(slain_pf);
@@ -1089,9 +1327,10 @@ Sprite *HudLayer::createReport(const string &slayer, const string &dead, float &
 		reportSprite->addChild(slain);
 	}
 	slain->setAnchorPoint(Vec2(0, 0.5f));
-	slain->setPosition(Vec2(slain_pf->getPositionX() + slain_pf->getContentSize().width, 0));
+	slain->setPosition(Vec2(slain_pf->getPositionX() + slain_pf->getContentSize().width * slain_pf->getScaleX(), 0));
 
-	Sprite *death_pf = Sprite::createWithSpriteFrameName(format("{}_rpf.png", dead).c_str());
+	Sprite *death_pf = dead != kRoleTower ? createReportName(dead)
+										: Sprite::createWithSpriteFrameName(format("{}_rpf.png", dead).c_str());
 	death_pf->setAnchorPoint(Vec2(0, 0.5f));
 	death_pf->setPosition(Vec2(slain->getPositionX() + slain->getContentSize().width, 0));
 	reportSprite->addChild(death_pf);
@@ -1100,17 +1339,17 @@ Sprite *HudLayer::createReport(const string &slayer, const string &dead, float &
 	{
 		death_p = Sprite::createWithSpriteFrameName(format("{}_rp.png", dead).c_str());
 		death_p->setAnchorPoint(Vec2(0, 0.5f));
-		death_p->setPosition(Vec2(death_pf->getPositionX() + death_pf->getContentSize().width, 0));
+		death_p->setPosition(Vec2(death_pf->getPositionX() + death_pf->getContentSize().width * death_pf->getScaleX(), 0));
 		reportSprite->addChild(death_p);
 	}
 
 	if (dead != kRoleTower)
 	{
-		length = slain_p->getContentSize().width + slain_pf->getContentSize().width + slain->getContentSize().width + death_pf->getContentSize().width + death_p->getContentSize().width;
+		length = slain_p->getContentSize().width + slain_pf->getContentSize().width * slain_pf->getScaleX() + slain->getContentSize().width + death_pf->getContentSize().width * death_pf->getScaleX() + death_p->getContentSize().width;
 	}
 	else
 	{
-		length = slain_p->getContentSize().width + slain_pf->getContentSize().width + slain->getContentSize().width + death_pf->getContentSize().width;
+		length = slain_p->getContentSize().width + slain_pf->getContentSize().width * slain_pf->getScaleX() + slain->getContentSize().width + death_pf->getContentSize().width * death_pf->getScaleX();
 	}
 
 	return reportSprite;

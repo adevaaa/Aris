@@ -96,8 +96,8 @@ void HPBar::loseHP(float percent)
 
 			if (currentSlayer->getLV() != 6)
 			{
-				if (currentSlayer->getName() == HeroEnum::Naruto ||
-					currentSlayer->getName() == HeroEnum::SageNaruto)
+				if (currentSlayer->formName() == HeroEnum::Naruto ||
+					currentSlayer->formName() == HeroEnum::SageNaruto)
 				{
 					currentSlayer->setEXP(currentSlayer->getEXP() + 12);
 					currentSlayer->changeHPbar();
@@ -172,8 +172,8 @@ void HPBar::loseHP(float percent)
 
 				if (currentSlayer->getLV() != 6)
 				{
-					if (currentSlayer->getName() == HeroEnum::Naruto ||
-						currentSlayer->getName() == HeroEnum::SageNaruto)
+					if (currentSlayer->formName() == HeroEnum::Naruto ||
+						currentSlayer->formName() == HeroEnum::SageNaruto)
 					{
 						currentSlayer->setEXP(currentSlayer->getEXP() + 625);
 						currentSlayer->changeHPbar();
@@ -273,7 +273,7 @@ void HPBar::loseHP(float percent)
 		}
 		else if (_delegate->isPlayerOrCom())
 		{
-			if (_delegate->getName() == HeroEnum::Kakuzu && getGameLayer()->_isOugis2Game)
+			if (_delegate->formName() == HeroEnum::Kakuzu && getGameLayer()->_isOugis2Game)
 			{
 				bool reieveAble = false;
 				if (_delegate->getCKR2() >= 25000 && _delegate->hearts > 0)
@@ -367,7 +367,7 @@ void HPBar::loseHP(float percent)
 					currentSlayer = _slayer;
 			}
 
-			if (currentSlayer->getName() == HeroEnum::Kakuzu)
+			if (currentSlayer->formName() == HeroEnum::Kakuzu)
 			{
 				if (currentSlayer->hearts <= 4)
 				{
@@ -415,8 +415,8 @@ void HPBar::loseHP(float percent)
 
 				if (currentSlayer->getLV() != 6)
 				{
-					if (currentSlayer->getName() == HeroEnum::Naruto ||
-						currentSlayer->getName() == HeroEnum::SageNaruto)
+					if (currentSlayer->formName() == HeroEnum::Naruto ||
+						currentSlayer->formName() == HeroEnum::SageNaruto)
 					{
 						currentSlayer->setEXP(currentSlayer->getEXP() + 125);
 						currentSlayer->changeHPbar();

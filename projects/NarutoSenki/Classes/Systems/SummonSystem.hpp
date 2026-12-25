@@ -1,4 +1,5 @@
 #pragma once
+#include <algorithm>
 #include <cmath>
 #include "Core/Provider.hpp"
 #include "GameLayer.h"
@@ -86,6 +87,12 @@ public:
 		CCLOG("[SummonSystem] %s membuat %s (data %s, AI %s)", owner->getName().c_str(), def.unit.c_str(), hero->getName().c_str(),
 			  AiCompat::resolveSummonAI(def.unit).c_str());
 		hero->_luaDef = &def;
+		// Attack berisi skill04 ke atas: unit hanya memakai skill yang ditulis di Attack,
+		// skill01..03 lain dikunci supaya AI bawaan class-nya tidak ikut mengeluarkannya.
+		if (std::any_of(def.attack.begin(), def.attack.end(), [](int a) { return a > 3; }))
+			for (int i = 1; i <= 3; ++i)
+				if (std::find(def.attack.begin(), def.attack.end(), i) == def.attack.end())
+					hero->_luaSkillLock[i] = true;
 		if (role != Role::Clone)
 			hero->_isArmored = true; // sama seperti Kugutsu/Kuchiyose bawaan
 		return hero;

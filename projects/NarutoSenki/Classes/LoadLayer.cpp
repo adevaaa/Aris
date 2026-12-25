@@ -199,6 +199,7 @@ static void forEachAiSummonPlist(const string &ai, const std::function<void(cons
 		{"Chiyo", "kugutsu", "Parents"},	  {"Kakuzu", "kugutsu", "MaskRaiton"},	  {"Kakuzu", "kugutsu", "MaskFuton"},
 		{"Kakuzu", "kugutsu", "MaskKaton"},	  {"Tsunade", "kuchiyose", "Slug"},		  {"Kakashi", "kuchiyose", "DogWall"},
 		{"Deidara", "kuchiyose", "Centipede"}, {"Kiba", "kuchiyose", "Akamaru"},	  {"Naruto", "kuchiyose", "Kurama"},
+		{"RikudoNaruto", "kuchiyose", "Kurama"},
 		{"Naruto", "ninja", "RikudoNaruto"},  {"Naruto", "ninja", "SageNaruto"},	  {"Jiraiya", "ninja", "SageJiraiya"},
 		{"Sasuke", "ninja", "ImmortalSasuke"}, {"Lee", "ninja", "RockLee"}};
 	auto fileUtils = FileUtils::sharedFileUtils();

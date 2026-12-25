@@ -83,7 +83,7 @@ private:
 		   {
 			   Vector<SpriteFrame *> spriteFrames;
 
-			   if (thiz->getName() == HeroEnum::Tenten)
+			   if (thiz->formName() == HeroEnum::Tenten)
 			   {
 				   int i = 1;
 				   while (i < 11)
@@ -119,7 +119,7 @@ private:
 			   if (thiz->notFindHero(0))
 			   {
 				   if (thiz->notFindFlog(0) ||
-					   thiz->getName() == HeroEnum::RikudoNaruto || thiz->getName() == HeroEnum::SageNaruto)
+					   thiz->formName() == HeroEnum::RikudoNaruto || thiz->formName() == HeroEnum::SageNaruto)
 					   thiz->_mainTarget = nullptr;
 			   }
 
@@ -130,8 +130,8 @@ private:
 					   AiCompat::behaviorIs(thiz->getName(), SkillEnum::SandBall) ||
 					   AiCompat::behaviorIs(thiz->getName(), SkillEnum::Sabaku) ||
 					   AiCompat::behaviorIs(thiz->getName(), SkillEnum::Yataikuzu) ||
-					   thiz->getName() == HeroEnum::Lee ||
-					   thiz->getName() == HeroEnum::RockLee)
+					   thiz->formName() == HeroEnum::Lee ||
+					   thiz->formName() == HeroEnum::RockLee)
 				   {
 					   thiz->_markPoint = Vec2(thiz->_mainTarget->getPositionX(), thiz->_mainTarget->_originY ? thiz->_mainTarget->_originY : thiz->_mainTarget->getPositionY());
 				   }
@@ -162,7 +162,7 @@ private:
 			   if (thiz->notFindHero(kSkill3FindTargetRange))
 			   {
 				   if (thiz->notFindFlog(kSkill3FindTargetRange) ||
-					   thiz->getName() == HeroEnum::RikudoNaruto || thiz->getName() == HeroEnum::SageNaruto)
+					   thiz->formName() == HeroEnum::RikudoNaruto || thiz->formName() == HeroEnum::SageNaruto)
 					   thiz->_mainTarget = nullptr;
 			   }
 
@@ -226,7 +226,7 @@ private:
 				   }
 			   }
 
-			   if (thiz->getName() == HeroEnum::Sakura)
+			   if (thiz->formName() == HeroEnum::Sakura)
 			   {
 				   float posY = thiz->getPositionY();
 				   if (!thiz->_originY)
@@ -344,7 +344,7 @@ private:
 					   hero->_state == State::DEAD &&
 					   hero->rebornSprite &&
 					   hero->isPlayerOrCom() &&
-					   hero->getName() != HeroEnum::Kakuzu)
+					   hero->formName() != HeroEnum::Kakuzu)
 				   {
 					   Vec2 sp = hero->getPosition() - thiz->getPosition();
 					   if (abs(sp.x) <= 48 && abs(sp.y) <= 48)

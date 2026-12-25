@@ -138,8 +138,8 @@ class Kakashi : public Hero
 				{
 					if (!hero->_isVisable)
 					{
-						if (hero->getName() == HeroEnum::Konan ||
-							hero->getName() == HeroEnum::Deidara)
+						if (hero->formName() == HeroEnum::Konan ||
+							hero->formName() == HeroEnum::Deidara)
 						{
 							hero->unschedule(schedule_selector(CharacterBase::disableBuff));
 						}

@@ -52,7 +52,7 @@ class Chiyo : public Hero
 						if (getGroup() == hero->getGroup() &&
 							hero->isPlayerOrCom() &&
 							hero->getState() != State::DEAD &&
-							hero->getName() != HeroEnum::Chiyo)
+							hero->formName() != HeroEnum::Chiyo)
 						{
 							Vec2 sp = hero->getPosition() - getPosition();
 							if (sp.x <= kAttackRange)

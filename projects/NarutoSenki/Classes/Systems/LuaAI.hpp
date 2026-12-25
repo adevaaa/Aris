@@ -331,6 +331,49 @@ static void luaAISetupSpcSkill1(CharacterBase *owner, CharacterBase *clone)
 	clone->_sAttackCD1 = owner->_spcAttackCD1;
 }
 
+// Section #LuaAI di lua/class/AiCompat.lua:  NamaUnit = NamaScript
+// Hanya menentukan file Lua yang dibuka; class C++ dan klon unit tidak berubah.
+static std::string luaAIScriptFromText(const std::string &text, const std::string &name)
+{
+	auto trim = [](const std::string &s) -> std::string {
+		const auto a = s.find_first_not_of(" \t\r");
+		if (a == std::string::npos)
+			return std::string();
+		return s.substr(a, s.find_last_not_of(" \t\r") - a + 1);
+	};
+	bool inside = false;
+	for (size_t pos = 0; pos < text.size();)
+	{
+		auto eol = text.find('\n', pos);
+		if (eol == std::string::npos)
+			eol = text.size();
+		const std::string line = trim(text.substr(pos, eol - pos));
+		pos = eol + 1;
+		if (line.empty() || line.rfind("--", 0) == 0)
+			continue;
+		if (line[0] == '#')
+		{
+			inside = line.substr(0, line.find_first_of(" \t")) == "#LuaAI";
+			continue;
+		}
+		const auto eq = line.find('=');
+		if (inside && eq != std::string::npos && trim(line.substr(0, eq)) == name)
+			return trim(line.substr(eq + 1, line.find("--", eq) - eq - 1));
+	}
+	return std::string();
+}
+
+static std::string luaAIBoundScript(const std::string &name)
+{
+	unsigned long size = 0;
+	unsigned char *data = FileUtils::sharedFileUtils()->getFileData("lua/class/AiCompat.lua", "r", &size);
+	if (!data)
+		return std::string();
+	const std::string text((const char *)data, size);
+	delete[] data;
+	return luaAIScriptFromText(text, name);
+}
+
 int LuaAI::moduleRef(lua_State *L, const std::string &name)
 {
 	auto &mods = luaAIModules();
@@ -341,7 +384,7 @@ int LuaAI::moduleRef(lua_State *L, const std::string &name)
 	int ref = LUA_NOREF;
 	// Folder script, dicari berurutan (cermin folder C++ di Classes/Core): Shinobi/<Nama>.lua, Kuchiyose/<Nama>.lua
 	// (Kuchiyose = summon / kugutsu / kuchiyose seperti Karasu, Kurama, Slug). Tambah folder baru di sini.
-	static const char *const kFolders[] = {"Shinobi", "Kuchiyose"};
+	static const char *const kFolders[] = {"Shinobi", "Shinobi/Bunshin", "Kuchiyose"};
 	auto findScript = [](const std::string &n) -> std::string {
 		for (const char *folder : kFolders)
 		{
@@ -353,7 +396,13 @@ int LuaAI::moduleRef(lua_State *L, const std::string &name)
 	};
 	// Prioritas: file bernama unit sendiri, lalu script milik alias di AiCompat.lua ("Madara = Kakashi",
 	// "WhiteZetsu = Karasu"); sama dengan cara Provider::create memilih kelas AI.
-	std::string path = findScript(name);
+	// Daftar #LuaAI di AiCompat.lua menang atas nama file.
+	std::string path;
+	const std::string bound = luaAIBoundScript(name);
+	if (!bound.empty())
+		path = findScript(bound);
+	if (path.empty())
+		path = findScript(name);
 	if (path.empty())
 	{
 		const std::string alias = AiCompat::summonKind(name) != SummonKind::None ? AiCompat::resolveSummonAI(name)
@@ -395,18 +444,36 @@ int LuaAI::moduleRef(lua_State *L, const std::string &name)
 	return ref;
 }
 
+// Script untuk satu unit. Klon mencari <Nama>Clone.lua dulu (alias #Characters: <Induk>Clone.lua).
+// Tanpa file itu perilakunya seperti biasa: klon bertanda _noLuaAI memakai AI C++.
+int LuaAI::unitRef(lua_State *L, CharacterBase *self)
+{
+	const std::string name = self->getName();
+	if (self->isClone())
+	{
+		int ref = moduleRef(L, name + "Clone");
+		if (ref == LUA_NOREF)
+		{
+			const std::string alias = AiCompat::resolveChar(name);
+			if (!alias.empty() && alias != name)
+				ref = moduleRef(L, alias + "Clone");
+		}
+		if (ref != LUA_NOREF)
+			return ref;
+	}
+	return self->_noLuaAI ? LUA_NOREF : moduleRef(L, name);
+}
+
 // true bila fungsi ada dan berhasil dijalankan. retChar: hasil (proxy/nil) dibaca bila tidak null.
 // self hanya valid selama satu pemanggilan; error dicatat (maks 5 kali per unit) lengkap dengan traceback.
-bool LuaAI::callModule(CharacterBase *self, const char *fn, bool hasArg, double arg, CharacterBase **retChar, bool *retBool)
+bool LuaAI::callModule(CharacterBase *self, const char *fn, bool hasArg, double arg, CharacterBase **retChar)
 {
 	auto engine = LuaEngine::defaultEngine();
 	if (!engine)
 		return false;
 	lua_State *L = engine->getLuaStack()->getLuaState();
 
-	if (self->_noLuaAI)
-		return false;
-	const int ref = moduleRef(L, self->getName());
+	const int ref = unitRef(L, self);
 	if (ref == LUA_NOREF)
 		return false;
 
@@ -436,7 +503,7 @@ bool LuaAI::callModule(CharacterBase *self, const char *fn, bool hasArg, double 
 		nargs = 2;
 	}
 
-	const int rc = lua_pcall(L, nargs, (retChar || retBool) ? 1 : 0, handler);
+	const int rc = lua_pcall(L, nargs, retChar ? 1 : 0, handler);
 	bool ok = rc == 0;
 	if (!ok)
 	{
@@ -450,8 +517,6 @@ bool LuaAI::callModule(CharacterBase *self, const char *fn, bool hasArg, double 
 	}
 	else if (retChar)
 		*retChar = luaAIToChar(L, -1);
-	else if (retBool)
-		*retBool = lua_toboolean(L, -1) != 0;
 
 	luaAIDropProxy(keeper);
 	lua_settop(L, top);
@@ -485,20 +550,13 @@ bool LuaAI::call(CharacterBase *self, const char *fn)
 	return callModule(self, fn, false, 0, nullptr);
 }
 
-bool LuaAI::query(CharacterBase *self, const char *fn, bool hasArg, double arg, bool &out)
-{
-	return callModule(self, fn, hasArg, arg, nullptr, &out);
-}
-
 bool LuaAI::has(CharacterBase *self, const char *fn)
 {
 	auto engine = LuaEngine::defaultEngine();
 	if (!engine)
 		return false;
 	lua_State *L = engine->getLuaStack()->getLuaState();
-	if (self->_noLuaAI)
-		return false;
-	const int ref = moduleRef(L, self->getName());
+	const int ref = unitRef(L, self);
 	if (ref == LUA_NOREF)
 		return false;
 	const int top = lua_gettop(L);
@@ -777,6 +835,8 @@ void LuaAI::ensureMeta(lua_State *L)
 			h = owner->createKugutsuHero<Karasu>(KugutsuEnum::Karasu);
 		else if (luaAIEq(name, "Sanshouuo"))
 			h = owner->createKugutsuHero<Sanshouuo>(KugutsuEnum::Sanshouuo);
+		else if (luaAIEq(name, "Parents"))
+			h = owner->createKugutsuHero<Parents>(KugutsuEnum::Parents);
 		else if (luaAIEq(name, "Saso"))
 			h = owner->createKugutsuHero<Saso>(KugutsuEnum::Saso);
 		else
@@ -954,10 +1014,6 @@ void LuaAI::ensureMeta(lua_State *L)
 		c->unschedule(schedule_selector(CharacterBase::resumeAction));
 		c->unschedule(schedule_selector(CharacterBase::resumeActionLua));
 		return 0;)
-	// self:scheduleResume(detik): panggil resumeAction setelah `detik`
-	LUAAI_M("scheduleResume",
-		c->scheduleOnce(schedule_selector(CharacterBase::resumeActionLua), (float)luaL_checknumber(L, 2));
-		return 0;)
 	LUAAI_M("resetDefenseValue", c->resetDefenseValue((int)luaL_checknumber(L, 2)); return 0;)
 	LUAAI_M("knockDown", c->knockDown(); return 0;)
 	LUAAI_M("setHpBarY",
@@ -972,8 +1028,22 @@ void LuaAI::ensureMeta(lua_State *L)
 		c->setItem(Item1);
 		return 0;)
 	LUAAI_M("scheduleEnableSkill1",
-		c->scheduleOnce(schedule_selector(CharacterBase::enableSkill1), c->_sAttackCD1);
+		c->scheduleOnce(schedule_selector(CharacterBase::enableSkill1), (float)luaL_optnumber(L, 2, c->_sAttackCD1));
 		return 0;)
+	LUAAI_M("scheduleEnableSkill2",
+		c->scheduleOnce(schedule_selector(CharacterBase::enableSkill2), c->_sAttackCD2);
+		return 0;)
+	// self:countAllies(jarak, 'Chiyo'): kawan hero hidup dalam jarak (dx <= jarak), selain bentuk yang disebut
+	LUAAI_M("countAllies",
+		const float range = (float)luaL_checknumber(L, 2);
+		const std::string skip = luaL_optstring(L, 3, "");
+		int count = 0;
+		for (auto hero : getGameLayer()->_CharacterArray)
+			if (c->getGroup() == hero->getGroup() && hero->isPlayerOrCom() && hero->getState() != State::DEAD &&
+				hero->formName() != skip && (hero->getPosition() - c->getPosition()).x <= range)
+				++count;
+		lua_pushnumber(L, count);
+		return 1;)
 	LUAAI_M("masterAttack",
 		ABType t;
 		if (!luaAIParseAttack(luaL_checkstring(L, 2), t)) return luaL_error(L, "masterAttack: tipe tidak dikenal");
@@ -987,7 +1057,7 @@ void LuaAI::ensureMeta(lua_State *L)
 				continue;
 			if ((hero->getPosition() - c->getPosition()).x >= kAttackRange || hero->_isVisable)
 				continue;
-			if (hero->getName() == HeroEnum::Konan || hero->getName() == HeroEnum::Deidara)
+			if (hero->formName() == HeroEnum::Konan || hero->formName() == HeroEnum::Deidara)
 				hero->unschedule(schedule_selector(CharacterBase::disableBuff));
 			hero->setOpacity(255);
 			hero->setVisible(true);
@@ -1042,12 +1112,14 @@ void LuaAI::ensureMeta(lua_State *L)
 		const std::string name = luaL_checkstring(L, 2);
 		Hero *owner = static_cast<Hero *>(c);
 		Hero *h = nullptr;
-		if (name == HeroEnum::Naruto)
+		if (AiCompat::formName(name) == HeroEnum::Naruto)
 			h = owner->createCloneHero<NarutoClone>(name);
-		else if (name == HeroEnum::SageNaruto)
+		else if (AiCompat::formName(name) == HeroEnum::SageNaruto)
 			h = owner->createCloneHero<SageNarutoClone>(name);
-		else if (name == HeroEnum::RikudoNaruto)
+		else if (AiCompat::formName(name) == HeroEnum::RikudoNaruto)
 			h = owner->createCloneHero<RikudoNarutoClone>(name);
+		else // nama lain (mis. Yagura): data milik `name`, AI klon yang memakai skill1
+			h = owner->createCloneHero<SageNarutoClone>(name);
 		if (h) h->_noLuaAI = true;
 		luaAIPushProxy(L, h, true);
 		return 1;)
@@ -1137,6 +1209,7 @@ void LuaAI::ensureMeta(lua_State *L)
 	LUAAI_GET_NUM("gearCount", c->getGearArray().size())
 	LUAAI_GET_NUM("healBuffValue", c->_healBuffValue)
 	LUAAI_GET_STR("name", c->getName())
+	LUAAI_GET_STR("form", c->formName())
 	LUAAI_GET_STR("nAttackType", c->_nAttackType)
 	LUAAI_GET_STR("spcAttackType1", c->_spcAttackType1)
 	LUAAI_GET_STR("spcAttackType2", c->_spcAttackType2)

@@ -10,6 +10,7 @@ class DogWall : public Hero
 
 	void setAI(float dt) override
 	{
-		attack(NAttack);
+		if (!LuaAI::perform(this))
+			attack(NAttack);
 	}
 };

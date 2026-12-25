@@ -6,7 +6,7 @@ class Sakura : public Hero
 	bool onCBuff(float buffStayTime) override
 	{
 		// hanya Sakura asli; karakter kustom ber-AI Sakura tetap seperti sebelumnya
-		if (getName() != HeroEnum::Sakura)
+		if (formName() != HeroEnum::Sakura)
 			return false;
 
 		if (_skillChangeBuffValue == 17)
@@ -22,8 +22,8 @@ class Sakura : public Hero
 		return true;
 	}
 
-	bool healsSelfOnBuff() override { return getName() == HeroEnum::Sakura; }
-	bool isTowerPriorityTarget() override { return getName() == HeroEnum::Sakura; }
+	bool healsSelfOnBuff() override { return formName() == HeroEnum::Sakura; }
+	bool isTowerPriorityTarget() override { return formName() == HeroEnum::Sakura; }
 
 	void perform() override
 	{

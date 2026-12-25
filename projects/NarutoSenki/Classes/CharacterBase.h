@@ -48,6 +48,7 @@ public:
 
 private:
 	static int moduleRef(lua_State *L, const std::string &name);
+	static int unitRef(lua_State *L, CharacterBase *self);
 	static bool callModule(CharacterBase *self, const char *fn, bool hasArg, double arg, CharacterBase **retChar,
 						   bool *retBool = nullptr);
 	static void ensureMeta(lua_State *L);
@@ -504,6 +505,8 @@ public:
 		return r->getName();
 	}
 	string				aliasOrName() { return _aliasName.empty() ? getName() : _aliasName; }
+	// Bentuk karakter menurut alias #Characters; dipakai untuk semua pengecekan perilaku per karakter.
+	string				formName();
 	void				setOugis();
 
 	virtual Hero*		createClone(int cloneTime);

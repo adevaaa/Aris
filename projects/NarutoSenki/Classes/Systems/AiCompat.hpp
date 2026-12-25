@@ -369,6 +369,42 @@ public:
 		return cur;
 	}
 
+	// Nama karakter bawaan C++ yang punya perilaku sendiri.
+	static bool isBuiltinForm(const std::string &name)
+	{
+		static const char *const kForms[] = {
+			"Asuma", "Chiyo", "Choji", "Deidara", "Gaara", "Hidan", "Hinata", "Hiruzen", "Ino", "Itachi",
+			"Jiraiya", "SageJiraiya", "Jugo", "Kakashi", "Kakuzu", "Kankuro", "Karin", "Kiba", "Kimimaro",
+			"Kisame", "Konan", "Lee", "RockLee", "Minato", "Nagato", "Naruto", "SageNaruto", "RikudoNaruto",
+			"Neji", "Orochimaru", "Pain", "AnimalPath", "AsuraPath", "HumanPath", "PertaPath", "NarakaPath",
+			"Sai", "Sakura", "Sasuke", "ImmortalSasuke", "Shikamaru", "Shino", "Suigetsu", "Tenten", "Tobi",
+			"Tobirama", "Tsunade"};
+		for (const char *f : kForms)
+			if (name == f)
+				return true;
+		return false;
+	}
+
+	// "Kamu alias dari siapa?" untuk perilaku karakter: nama bawaan pertama di rantai alias #Characters.
+	// "Hagoromo = SageNaruto" -> "SageNaruto" (walau ada "SageNaruto = Naruto"). Nama bawaan tidak berubah.
+	static std::string formName(const std::string &name)
+	{
+		if (isBuiltinForm(name))
+			return name;
+		auto &map = charMap();
+		std::string cur = name;
+		for (int depth = 0; depth < 8; ++depth)
+		{
+			auto it = map.find(cur);
+			if (it == map.end() || it->second.ai.empty() || it->second.ai == cur)
+				break;
+			cur = it->second.ai;
+			if (isBuiltinForm(cur))
+				return cur;
+		}
+		return name;
+	}
+
 	static bool hasCharAlias(const std::string &name)
 	{
 		return charMap().find(name) != charMap().end();
