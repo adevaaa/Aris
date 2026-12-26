@@ -36,6 +36,7 @@ public:
 			filePath = "Unit/Tower/TowerData.xml";
 
 		KTools::readXMLToArray(filePath, animationArray);
+		applyDisplaySize(animationArray);
 
 		CCArray *tmpAction = (CCArray *)(animationArray->objectAtIndex(0));
 		CCArray *tmpData = (CCArray *)(tmpAction->objectAtIndex(0));

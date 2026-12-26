@@ -34,6 +34,7 @@ public:
 		CCArray *animationArray = CCArray::create();
 		auto filePath = format("Unit/Flog/{}.xml", name);
 		KTools::readXMLToArray(filePath, animationArray);
+		applyDisplaySize(animationArray);
 
 		CCArray *tmpAction = (CCArray *)(animationArray->objectAtIndex(0));
 		CCArray *tmpData = (CCArray *)(tmpAction->objectAtIndex(0));

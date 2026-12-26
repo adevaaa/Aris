@@ -220,11 +220,15 @@ void CharacterBase::updateDataByLVOnly()
 void CharacterBase::readData(CCArray *tmpData, string &attackType, uint32_t &attackValue, int &attackRangeX, int &attackRangeY, uint32_t &cooldown, int &combatPoint)
 {
 	CCDictionary *tmpDict;
+	// data dibaca berdasarkan urutan, jadi displaySize tidak ikut dihitung
+	uint32_t index = 0;
 
 	for (uint32_t i = 0; i < tmpData->count(); ++i)
 	{
 		tmpDict = (CCDictionary *)(tmpData->objectAtIndex(i));
-		switch (i)
+		if (tmpDict->objectForKey("displaySize"))
+			continue;
+		switch (index++)
 		{
 		case 0:
 			attackType = tmpDict->valueForKey("attackType")->m_sString;
@@ -244,6 +248,51 @@ void CharacterBase::readData(CCArray *tmpData, string &attackType, uint32_t &att
 			combatPoint = tmpDict->valueForKey("combatPoint")->intValue();
 		}
 	}
+}
+
+void CharacterBase::applyDisplaySize(CCArray *animationArray)
+{
+	constexpr float kStep = 0.1f;	 // besar perubahan per 1 angka
+	constexpr float kMinScale = 0.1f; // supaya unit tidak hilang / terbalik
+
+	_displayScale = 1.0f;
+	_eventScale = 1.0f;
+	if (animationArray && animationArray->count() > 0)
+	{
+		auto idleAction = (CCArray *)(animationArray->objectAtIndex(0));
+		auto data = (CCArray *)(idleAction->objectAtIndex(0));
+		for (uint32_t i = 0; i < data->count(); ++i)
+		{
+			auto dict = (CCDictionary *)(data->objectAtIndex(i));
+			if (dict->objectForKey("displaySize"))
+				_displayScale = std::max(kMinScale, 1.0f + dict->valueForKey("displaySize")->floatValue() * kStep);
+		}
+	}
+	setScale(_displayScale);
+}
+
+void CharacterBase::setEventSize(float value)
+{
+	const float factor = std::max(0.1f, 1.0f + value * 0.1f);
+	// lepas faktor lama dulu supaya tidak menumpuk (skala bullet 0.8 tetap terjaga)
+	setScale(getScale() / _eventScale * factor);
+	_eventScale = factor;
+}
+
+void CharacterBase::setRotated(float degrees)
+{
+	_eventDegrees = degrees;
+	const float rotation = isFlipX() ? -degrees : degrees;
+	// hanya ganti bagian dari event, rotasi dari kode lain tetap terjaga
+	setRotation(getRotation() - _eventRotation + rotation);
+	_eventRotation = rotation;
+}
+
+void CharacterBase::visit()
+{
+	if (_eventDegrees != 0.0f)
+		setRotated(_eventDegrees);
+	Sprite::visit();
 }
 
 void CharacterBase::update(float dt)
@@ -1018,6 +1067,7 @@ FiniteTimeAction *CharacterBase::createAnimation(CCArray *ationArray, uint8_t fp
 	FiniteTimeAction *seq;
 	Ref *tObject;
 
+
 	CCARRAY_FOREACH(ationArray, tObject)
 	{
 		auto dic = (CCDictionary *)tObject;
@@ -1061,6 +1111,18 @@ FiniteTimeAction *CharacterBase::createAnimation(CCArray *ationArray, uint8_t fp
 					float delayTime = dic->valueForKey(key)->intValue();
 					auto delay = DelayTime::create(delayTime / 100.0f);
 					list.pushBack(delay);
+				}
+				else if (key == "setDisplaySize")
+				{
+					float value = dic->valueForKey(key)->floatValue();
+					auto call = CallFunc::create(std::bind(&CharacterBase::setEventSize, this, value));
+					list.pushBack(call);
+				}
+				else if (key == "setRotated")
+				{
+					float degrees = dic->valueForKey(key)->floatValue();
+					auto call = CallFunc::create(std::bind(&CharacterBase::setRotated, this, degrees));
+					list.pushBack(call);
 				}
 				else if (key == "setMove")
 				{
@@ -2898,7 +2960,7 @@ void CharacterBase::setBullet(const string &requestedBullet)
 
 	if (aiName == "PaperSrk")
 	{
-		bullet->setScale(0.8f);
+		bullet->setScale(0.8f * bullet->_displayScale);
 		bullet->setPosition(Vec2(getPositionX() + (_isFlipped ? -32 : 32),
 								 getPositionY() + 52));
 		bullet->attack(NAttack);
@@ -2906,7 +2968,7 @@ void CharacterBase::setBullet(const string &requestedBullet)
 	}
 	else if (aiName == "PaperSpear")
 	{
-		bullet->setScale(0.8f);
+		bullet->setScale(0.8f * bullet->_displayScale);
 		bullet->setPosition(Vec2(getPositionX() + (_isFlipped ? -68 : 68),
 								 getPositionY() + 42));
 		bullet->attack(NAttack);
@@ -2914,7 +2976,7 @@ void CharacterBase::setBullet(const string &requestedBullet)
 	}
 	else if (aiName == "HugeSRK")
 	{
-		bullet->setScale(0.8f);
+		bullet->setScale(0.8f * bullet->_displayScale);
 		bullet->setPosition(Vec2(getPositionX() + (_isFlipped ? -76 : 76),
 								 getPositionY() + getHeight() / 2));
 		if (_skillUPBuffValue)
@@ -2927,7 +2989,7 @@ void CharacterBase::setBullet(const string &requestedBullet)
 	else if (aiName == "FlyKnife" ||
 			 aiName == "TentenSRK")
 	{
-		bullet->setScale(0.8f);
+		bullet->setScale(0.8f * bullet->_displayScale);
 		bullet->setPosition(Vec2(getPositionX() + (_isFlipped ? -32 : 32),
 								 getPositionY() + getHeight() / 2));
 
@@ -2939,7 +3001,7 @@ void CharacterBase::setBullet(const string &requestedBullet)
 	{
 		if (aiName == ProjectileEnum::HiraishinKunai)
 		{
-			bullet->setScale(0.8f);
+			bullet->setScale(0.8f * bullet->_displayScale);
 			bullet->setPosition(Vec2(getPositionX() + (_isFlipped ? -42 : 42),
 									 getPositionY() + getHeight() / 2));
 		}
@@ -2978,7 +3040,7 @@ void CharacterBase::setBulletGroup(float dt)
 		rangeX = 76;
 
 		bullet->_master = this;
-		bullet->setScale(0.8f);
+		bullet->setScale(0.8f * bullet->_displayScale);
 
 		if (_isFlipped)
 		{

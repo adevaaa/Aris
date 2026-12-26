@@ -467,6 +467,18 @@ public:
 	virtual void		setRestore2(float dt);
 
 
+	// <p type="displaySize">n</p> pada Idle: tiap 1 angka = 10% (-1 = 0.9x)
+	float				_displayScale = 1.0f;
+	void				applyDisplaySize(CCArray *animationArray);
+	// <e type="setDisplaySize">n</e> di frame: sementara, relatif terhadap ukuran saat ini
+	float				_eventScale = 1.0f;
+	void				setEventSize(float value);
+	// <e type="setRotated">derajat</e>: searah jarum jam saat hadap kanan, dicerminkan saat flipX
+	float				_eventRotation = 0.0f;
+	void				setRotated(float degrees);
+	float				_eventDegrees = 0.0f;
+	// tiap frame: cerminkan ulang kalau unit berbalik saat masih miring
+	void				visit() override;
 	void				readData(CCArray* tmpData, string &attackType, uint32_t &attackValue, int &attackRangeX, int &attackRangeY, uint32_t &cooldown, int &combatPoint);
 	FiniteTimeAction*	createAnimation(CCArray* ationArray, uint8_t fps, bool isLoop, bool isReturnToIdle);
 	FiniteTimeAction*	createAnimation(CCArray* arr, const ActionConstant::AnimationInfo &info) { return createAnimation(arr, info.fps, info.isLoop, info.isReturnToIdle); }

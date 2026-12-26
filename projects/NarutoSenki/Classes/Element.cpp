@@ -42,6 +42,8 @@ void Monster::setID(const string &name, Role role, Group group, const string &fo
 		return;
 	}
 
+	applyDisplaySize(animationArray);
+
 	CCArray *tmpAction = (CCArray *)(animationArray->objectAtIndex(0));
 	CCArray *tmpData = (CCArray *)(tmpAction->objectAtIndex(0));
 	idleArray = (CCArray *)(tmpAction->objectAtIndex(1));

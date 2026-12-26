@@ -86,6 +86,7 @@ public:
 		}
 		CCArray *animationArray = CCArray::create();
 		KTools::readXMLToArray(fpath, animationArray);
+		applyDisplaySize(animationArray);
 
 		// init
 		CCArray *tmpAction = (CCArray *)(animationArray->objectAtIndex(0));
