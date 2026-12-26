@@ -204,6 +204,7 @@ public:
 	bool				_isCanGear00;
 	bool				_isCanGear03;
 	bool				_isCanGear06;
+	uint32_t			_gearBoostBase; // walk speed sebelum Gear00; 0 = tidak sedang boost
 
 	VPROP(int,_walkSpeed,WalkSpeed);
 	int					_originSpeed;
@@ -684,6 +685,11 @@ public:
 	// Utilities
 	void increaseAllCkrs(uint32_t value, bool enableLv2 = true, bool enableLv4 = true);
 	void increaseHpAndUpdateUI(uint32_t value);
+	// HP dari item (Ramen) + efek hp_restore; dipakai pemilik dan summon ShareItem.
+	void restoreHpByItem(uint32_t value);
+	void applyGearSpeed();
+	void applyGearSubstitution();
+	void applySharedGear(GearType type);
 protected:
 	// find enemy extensions
 	bool findHero(int searchRange, bool masterRange = false) { return findEnemy(Role::Hero, searchRange, masterRange); }

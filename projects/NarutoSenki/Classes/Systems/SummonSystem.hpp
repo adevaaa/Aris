@@ -146,6 +146,30 @@ public:
 		BuffSystem::onSummonGone(owner);
 	}
 
+	// ---- ShareItem ----
+
+	// Dipanggil saat pemilik memakai item: summon ber-flag ShareItem yang masih hidup ikut pulih.
+	static void shareItem(CharacterBase *owner, uint32_t hpRestore)
+	{
+		for (auto &entry : owner->_luaSummons)
+		{
+			CharacterBase *c = entry.first;
+			if (c && entry.second && entry.second->shareItem && c->_state != State::DEAD)
+				c->restoreHpByItem(hpRestore);
+		}
+	}
+
+	static void shareGear(CharacterBase *owner, GearType type)
+	{
+		const auto list = owner->_luaSummons; // salinan: efek gear bisa mengubah daftar
+		for (auto &entry : list)
+		{
+			CharacterBase *c = entry.first;
+			if (c && entry.second && entry.second->shareItem && c->_state != State::DEAD)
+				c->applySharedGear(type);
+		}
+	}
+
 	// ---- setMonAttack = n = skillNN ----
 
 	static void onMonAttack(CharacterBase *owner, int command)

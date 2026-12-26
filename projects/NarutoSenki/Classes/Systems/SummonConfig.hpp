@@ -83,6 +83,9 @@ struct SummonDef
 	// Dengan Stride + Area, clone bolak-balik seperti Akamaru: maju sampai batas Area (dari owner), kembali, maju lagi.
 	bool stride = false;
 
+	// ShareItem: saat pemilik memakai item (Ramen) atau gear Speed, unit ini ikut mendapat efeknya.
+	bool shareItem = false;
+
 	// Radius area (piksel) dari owner. Area 0 sangat kecil (Parents), 1 dekat (Saso),
 	// 2 sedang (Sanshouuo), 3 luas (Karasu/Akamaru), >3 melebar lagi. Free/default -> 288 (= kAttackRange).
 	int radius() const
@@ -178,23 +181,18 @@ public:
 
 	static const std::unordered_map<std::string, std::vector<SummonDef>> &allDefs() { return defs(); }
 
-	// Pilih definisi untuk nilai <e type="setClone"> dari XML:
-	//   1. Id sama persis dengan nilai XML (mis. Kabuto Id = 3 dan XML setClone 3)
-	//   2. jika tidak ada, definisi ber-Id 0 (nilai XML dipakai sebagai durasi timer)
+	// Pilih definisi untuk nilai <e type="setClone"> dari XML.
+	// Id harus sama persis dengan nilai XML; untuk closing = timer nilai itu juga durasinya.
+	// Tidak ada yang cocok -> nullptr, dipakai createClone() Lua / C++ bawaan.
 	static const SummonDef *find(const std::string &owner, int xmlValue)
 	{
 		auto *list = defsFor(owner);
 		if (!list)
 			return nullptr;
-		const SummonDef *fallback = nullptr;
 		for (auto &d : *list)
-		{
 			if (d.id == xmlValue)
 				return &d;
-			if (d.id == 0 && !fallback)
-				fallback = &d;
-		}
-		return fallback;
+		return nullptr;
 	}
 
 	// Isi section #Clone (boleh berbaris-baris):
@@ -335,9 +333,10 @@ private:
 			if (eq == std::string::npos)
 			{
 				// kata kunci tanpa nilai: "Stride" (jangan disambung ke daftar kunci sebelumnya)
-				if (lower(unquote(seg)) == "stride")
+				const std::string word = lower(unquote(seg));
+				if (word == "stride" || word == "shareitem")
 				{
-					items.push_back({"stride", "true"});
+					items.push_back({word, "true"});
 					return;
 				}
 				if (items.empty())
@@ -437,6 +436,11 @@ private:
 			{
 				std::string t = lower(unquote(v));
 				def.stride = !(t == "false" || t == "0" || t == "no" || t == "off");
+			}
+			else if (k == "shareitem")
+			{
+				std::string t = lower(unquote(v));
+				def.shareItem = !(t == "false" || t == "0" || t == "no" || t == "off");
 			}
 			else
 				CCLOG("[AiCompat] Clone %s: kunci '%s' tidak dikenal, dilewati", owner.c_str(), k.c_str());

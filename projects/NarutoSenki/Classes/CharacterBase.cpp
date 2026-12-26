@@ -77,6 +77,7 @@ CharacterBase::CharacterBase()
 	_isCanGear00 = false;
 	_isCanGear03 = false;
 	_isCanGear06 = false;
+	_gearBoostBase = 0;
 
 	enemyCombatPoint = 0;
 	// totalCombatPoint = 0;
@@ -1661,7 +1662,8 @@ void CharacterBase::setItem(ABType type)
 		{
 			for (auto mo : _monsterArray)
 			{
-				if (!AiCompat::behaviorIs(mo->getName(), "Traps"))
+				// unit ShareItem ditangani SummonSystem::shareItem, jangan dobel
+				if (!AiCompat::behaviorIs(mo->getName(), "Traps") && !(mo->_luaDef && mo->_luaDef->shareItem))
 				{
 					mo->setItem(Item1);
 				}
@@ -1682,98 +1684,24 @@ void CharacterBase::setItem(ABType type)
 	}
 	scheduleOnce(schedule_selector(Hero::enableItem1), 5.0f);
 
+	const uint32_t hpRestore = 3000 + gearRecoverValue;
 	if (_hpBar)
-	{
-		uint32_t hpRestore = 3000 + gearRecoverValue;
-		increaseHpAndUpdateUI(hpRestore);
+		restoreHpByItem(hpRestore);
 
-		if (!_isHealing && !_healItemEffect)
-		{
-			_healItemEffect = Effect::create("hp_restore", this);
-			_healItemEffect->setPosition(Vec2(_isFlipped ? getContentSize().width / 2 + 16 : getContentSize().width / 2 - 16,
-											  _height));
-			addChild(_healItemEffect);
-			//_isHealing=true;
-		}
-	}
+	SummonSystem::shareItem(this, hpRestore);
 }
 
-bool CharacterBase::setGear(GearType type)
+void CharacterBase::restoreHpByItem(uint32_t value)
 {
-	uint32_t gearCost;
-	// The cost of [ 00 03 06 ] is 500
-	if (static_cast<uint32_t>(type) % 3 == 0)
-		gearCost = 500;
-	else
-		gearCost = 1000;
+	increaseHpAndUpdateUI(value);
 
-	if (getGearArray().size() <= 2 && getCoin() >= gearCost)
+	if (!_isHealing && !_healItemEffect)
 	{
-		getGearArray().push_back(type);
-
-		if (isPlayer())
-			getGameLayer()->getHudLayer()->offCoin(to_cstr(gearCost));
-		else
-			minusCoin(gearCost);
-
-		switch (type)
-		{
-		case GearType::Gear00:
-			_isCanGear00 = true;
-			break;
-		case GearType::Gear01:
-			gearCKRValue = 25;
-			break;
-		case GearType::Gear02:
-			isAttackGainCKR = true;
-			break;
-		case GearType::Gear03:
-			_isCanGear03 = true;
-			break;
-		case GearType::Gear04:
-			if (hasTempAttackValue1())
-			{
-				setTempAttackValue1(getTempAttackValue1() + 160);
-			}
-			setNAttackValue(getNAttackValue() + 160);
-			hasArmorBroken = true;
-			break;
-		case GearType::Gear05:
-			isGearCD = true;
-			_sAttackCD1 -= 5;
-			_sAttackCD2 -= 5;
-			_sAttackCD3 -= 5;
-
-			if (isPlayer())
-			{
-				getGameLayer()->getHudLayer()->skill1Button->setCD(_sAttackCD1 * 1000);
-				getGameLayer()->getHudLayer()->skill2Button->setCD(_sAttackCD2 * 1000);
-				getGameLayer()->getHudLayer()->skill3Button->setCD(_sAttackCD3 * 1000);
-
-				getGameLayer()->getHudLayer()->skill1Button->_isColdChanged = true;
-				getGameLayer()->getHudLayer()->skill2Button->_isColdChanged = true;
-				getGameLayer()->getHudLayer()->skill3Button->_isColdChanged = true;
-			}
-			break;
-		case GearType::Gear06:
-			_isCanGear06 = true;
-			break;
-		case GearType::Gear07:
-			gearRecoverValue = 3000;
-			getGameLayer()->getHudLayer()->item1Button->setCD(3000);
-			getGameLayer()->getHudLayer()->item1Button->_isColdChanged = true;
-			break;
-		case GearType::Gear08:
-			setMaxHPValue(getMaxHP() + 6000);
-			hasArmor = true;
-			break;
-		}
-
-		return true;
-	}
-	else
-	{
-		return false;
+		_healItemEffect = Effect::create("hp_restore", this);
+		_healItemEffect->setPosition(Vec2(_isFlipped ? getContentSize().width / 2 + 16 : getContentSize().width / 2 - 16,
+										  _height));
+		addChild(_healItemEffect);
+		//_isHealing=true;
 	}
 }
 
@@ -1790,28 +1718,10 @@ void CharacterBase::useGear(GearType type)
 		{
 			if (getWalkSpeed() == 224)
 			{
-				setWalkSpeed(320);
-
 				_isCanGear00 = false;
-
-				_speedItemEffect = Effect::create("speedUp", this);
-				addChild(_speedItemEffect);
-
 				scheduleOnce(schedule_selector(CharacterBase::enableGear00), 15.0f);
-				if (isPlayer() || getGroup() == getGameLayer()->currentPlayer->getGroup())
-					setOpacity(150);
-				else
-					setVisible(false);
-
-				if (_hpBar)
-					_hpBar->setVisible(false);
-				if (_shadow)
-					_shadow->setVisible(false);
-
-				_isVisable = false;
-
-				setSound("Audio/Effect/suzou_effect.ogg");
-				schedule(schedule_selector(CharacterBase::disableGear1), 3.0f);
+				applyGearSpeed();
+				SummonSystem::shareGear(this, type);
 			}
 		}
 	}
@@ -1826,46 +1736,85 @@ void CharacterBase::useGear(GearType type)
 		_isCanGear06 = false;
 		scheduleOnce(schedule_selector(CharacterBase::enableGear06), 15.0f);
 
-		if (!_isInvincible && !_isArmored)
-		{
-			if (_state == State::IDLE ||
-				_state == State::WALK ||
-				_state == State::FLOAT ||
-				_state == State::AIRHURT ||
-				_state == State::HURT ||
-				_state == State::KNOCKDOWN)
-			{
-				if (_isSticking)
-				{
-					_isSticking = false;
-				}
-				if (_state == State::FLOAT ||
-					_state == State::AIRHURT)
-				{
-					setPositionY(_originY);
-					_originY = 0;
-					getGameLayer()->reorderChild(this, -getPositionY());
-				}
+		applyGearSubstitution();
+	}
+}
 
-				idle();
+void CharacterBase::applyGearSpeed()
+{
+	_gearBoostBase = getWalkSpeed();
+	setWalkSpeed(_gearBoostBase + 96);
 
-				setSkillEffect("tishen");
-				scheduleOnce(schedule_selector(CharacterBase::disableGear2), 1.0f);
-				setSound("Audio/Effect/poof2.ogg");
+	_speedItemEffect = Effect::create("speedUp", this);
+	addChild(_speedItemEffect);
 
-				if (isPlayer() || getGroup() == getGameLayer()->currentPlayer->getGroup())
-					setOpacity(150);
-				else
-					setVisible(false);
+	if (isPlayer() || getGroup() == getGameLayer()->currentPlayer->getGroup())
+		setOpacity(150);
+	else
+		setVisible(false);
 
-				if (_hpBar)
-					_hpBar->setVisible(false);
-				if (_shadow)
-					_shadow->setVisible(false);
+	if (_hpBar)
+		_hpBar->setVisible(false);
+	if (_shadow)
+		_shadow->setVisible(false);
 
-				_isVisable = false;
-			}
-		}
+	_isVisable = false;
+
+	setSound("Audio/Effect/suzou_effect.ogg");
+	schedule(schedule_selector(CharacterBase::disableGear1), 3.0f);
+}
+
+void CharacterBase::applyGearSubstitution()
+{
+	if (_isInvincible || _isArmored)
+		return;
+	if (_state != State::IDLE &&
+		_state != State::WALK &&
+		_state != State::FLOAT &&
+		_state != State::AIRHURT &&
+		_state != State::HURT &&
+		_state != State::KNOCKDOWN)
+		return;
+
+	if (_isSticking)
+		_isSticking = false;
+	if (_state == State::FLOAT ||
+		_state == State::AIRHURT)
+	{
+		setPositionY(_originY);
+		_originY = 0;
+		getGameLayer()->reorderChild(this, -getPositionY());
+	}
+
+	idle();
+
+	setSkillEffect("tishen");
+	scheduleOnce(schedule_selector(CharacterBase::disableGear2), 1.0f);
+	setSound("Audio/Effect/poof2.ogg");
+
+	if (isPlayer() || getGroup() == getGameLayer()->currentPlayer->getGroup())
+		setOpacity(150);
+	else
+		setVisible(false);
+
+	if (_hpBar)
+		_hpBar->setVisible(false);
+	if (_shadow)
+		_shadow->setVisible(false);
+
+	_isVisable = false;
+}
+
+// Gear aktif milik pemilik yang diteruskan ke summon ShareItem (tanpa cooldown/biaya sendiri).
+void CharacterBase::applySharedGear(GearType type)
+{
+	if (_isControlled)
+		return;
+
+	if (type == GearType::Gear00)
+	{
+		if (_gearBoostBase == 0 && isFreeState())
+			applyGearSpeed();
 	}
 }
 
@@ -1885,10 +1834,12 @@ void CharacterBase::disableGear1(float dt)
 	else
 	{
 		unschedule(schedule_selector(CharacterBase::disableGear1));
-		if (getWalkSpeed() == 320)
+		const uint32_t base = _gearBoostBase ? _gearBoostBase : 224;
+		if (getWalkSpeed() == base + 96)
 		{
-			setWalkSpeed(224);
+			setWalkSpeed(base);
 		}
+		_gearBoostBase = 0;
 	}
 }
 
