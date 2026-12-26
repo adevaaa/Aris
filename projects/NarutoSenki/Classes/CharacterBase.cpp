@@ -1705,6 +1705,85 @@ void CharacterBase::restoreHpByItem(uint32_t value)
 	}
 }
 
+bool CharacterBase::setGear(GearType type)
+{
+	uint32_t gearCost;
+	// The cost of [ 00 03 06 ] is 500
+	if (static_cast<uint32_t>(type) % 3 == 0)
+		gearCost = 500;
+	else
+		gearCost = 1000;
+
+	if (getGearArray().size() <= 2 && getCoin() >= gearCost)
+	{
+		getGearArray().push_back(type);
+
+		if (isPlayer())
+			getGameLayer()->getHudLayer()->offCoin(to_cstr(gearCost));
+		else
+			minusCoin(gearCost);
+
+		switch (type)
+		{
+		case GearType::Gear00:
+			_isCanGear00 = true;
+			break;
+		case GearType::Gear01:
+			gearCKRValue = 25;
+			break;
+		case GearType::Gear02:
+			isAttackGainCKR = true;
+			break;
+		case GearType::Gear03:
+			_isCanGear03 = true;
+			break;
+		case GearType::Gear04:
+			if (hasTempAttackValue1())
+			{
+				setTempAttackValue1(getTempAttackValue1() + 160);
+			}
+			setNAttackValue(getNAttackValue() + 160);
+			hasArmorBroken = true;
+			break;
+		case GearType::Gear05:
+			isGearCD = true;
+			_sAttackCD1 -= 5;
+			_sAttackCD2 -= 5;
+			_sAttackCD3 -= 5;
+
+			if (isPlayer())
+			{
+				getGameLayer()->getHudLayer()->skill1Button->setCD(_sAttackCD1 * 1000);
+				getGameLayer()->getHudLayer()->skill2Button->setCD(_sAttackCD2 * 1000);
+				getGameLayer()->getHudLayer()->skill3Button->setCD(_sAttackCD3 * 1000);
+
+				getGameLayer()->getHudLayer()->skill1Button->_isColdChanged = true;
+				getGameLayer()->getHudLayer()->skill2Button->_isColdChanged = true;
+				getGameLayer()->getHudLayer()->skill3Button->_isColdChanged = true;
+			}
+			break;
+		case GearType::Gear06:
+			_isCanGear06 = true;
+			break;
+		case GearType::Gear07:
+			gearRecoverValue = 3000;
+			getGameLayer()->getHudLayer()->item1Button->setCD(3000);
+			getGameLayer()->getHudLayer()->item1Button->_isColdChanged = true;
+			break;
+		case GearType::Gear08:
+			setMaxHPValue(getMaxHP() + 6000);
+			hasArmor = true;
+			break;
+		}
+
+		return true;
+	}
+	else
+	{
+		return false;
+	}
+}
+
 void CharacterBase::useGear(GearType type)
 {
 	if (_isControlled)
