@@ -98,6 +98,20 @@ public:
 		return it == rawMonSpawnMap().end() ? -FLT_MAX : it->second; // -FLT_MAX = tidak diisi
 	}
 
+	// #Monster: "Nama = { AI, SpawnHeight = n }" -> geser tinggi spawn dari bawaan AI (+ naik, - turun)
+	static float monSpawnHeight(const std::string &monName)
+	{
+		ensureLoaded();
+		auto it = rawMonHeightMap().find(monName);
+		return it == rawMonHeightMap().end() ? 0.0f : it->second;
+	}
+
+	static std::unordered_map<std::string, float> &rawMonHeightMap()
+	{
+		static std::unordered_map<std::string, float> map;
+		return map;
+	}
+
 	static std::unordered_map<std::string, float> &rawMonSpawnMap()
 	{
 		static std::unordered_map<std::string, float> map;
@@ -653,6 +667,7 @@ public:
 	{
 		rawMonsterMap().clear();
 		rawMonSpawnMap().clear();
+		rawMonHeightMap().clear();
 		rawBulletMap().clear();
 		rawTrapMap().clear();
 		rawAliasMaster().clear();
@@ -1562,6 +1577,8 @@ private:
 						auto peq = part.find('=');
 						if (peq != std::string::npos && lower(trim(part.substr(0, peq))) == "spawnset")
 							rawMonSpawnMap()[unquote(key)] = (float)atof(trim(part.substr(peq + 1)).c_str());
+						else if (peq != std::string::npos && lower(trim(part.substr(0, peq))) == "spawnheight")
+							rawMonHeightMap()[unquote(key)] = (float)atof(trim(part.substr(peq + 1)).c_str());
 						else if (!part.empty())
 							rest += (rest.empty() ? "" : ",") + part;
 					}

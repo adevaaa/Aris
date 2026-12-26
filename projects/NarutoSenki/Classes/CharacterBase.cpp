@@ -3751,7 +3751,10 @@ void CharacterBase::setMon(const string &requestedMon)
 		getGameLayer()->addChild(monster, -monster->getPositionY());
 	}
 
-	// #Monster SpawnSet: menimpa jarak depan/belakang bawaan (tinggi tetap), ikut flipped
+	// #Monster SpawnHeight: geser tinggi; SpawnSet: menimpa jarak depan/belakang, ikut flipped
+	const float spawnHeight = AiCompat::monSpawnHeight(requestedMon);
+	if (spawnHeight != 0.0f)
+		monster->setPositionY(monster->getPositionY() + spawnHeight);
 	const float spawnSet = AiCompat::monSpawnSet(requestedMon);
 	if (spawnSet != -FLT_MAX)
 		monster->setPositionX(getPositionX() + (_isFlipped ? -spawnSet : spawnSet));
