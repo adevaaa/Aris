@@ -3752,8 +3752,8 @@ void CharacterBase::setMon(const string &requestedMon)
 	}
 
 	// #Monster SpawnSet: menimpa jarak depan/belakang bawaan (tinggi tetap), ikut flipped
-	const int spawnSet = AiCompat::monSpawnSet(requestedMon);
-	if (spawnSet >= 0)
+	const float spawnSet = AiCompat::monSpawnSet(requestedMon);
+	if (spawnSet != -FLT_MAX)
 		monster->setPositionX(getPositionX() + (_isFlipped ? -spawnSet : spawnSet));
 }
 

@@ -1,4 +1,5 @@
 #pragma once
+#include <cfloat>
 #include "Utils/Cocos2dxHelper.hpp"
 #include "Systems/ArisFolder.hpp"
 #include "Systems/BuffConfig.hpp"
@@ -89,17 +90,17 @@ public:
 		return cur;
 	}
 
-	// #Monster: "Nama = { AI, SpawnSet = n }" -> jarak spawn di depan pemilik (px); -1 = bawaan.
-	static int monSpawnSet(const std::string &monName)
+	// #Monster: "Nama = { AI, SpawnSet = n }" -> jarak spawn di depan pemilik (px); minus = di belakang pemilik.
+	static float monSpawnSet(const std::string &monName)
 	{
 		ensureLoaded();
 		auto it = rawMonSpawnMap().find(monName);
-		return it == rawMonSpawnMap().end() ? -1 : it->second;
+		return it == rawMonSpawnMap().end() ? -FLT_MAX : it->second; // -FLT_MAX = tidak diisi
 	}
 
-	static std::unordered_map<std::string, int> &rawMonSpawnMap()
+	static std::unordered_map<std::string, float> &rawMonSpawnMap()
 	{
-		static std::unordered_map<std::string, int> map;
+		static std::unordered_map<std::string, float> map;
 		return map;
 	}
 
@@ -1560,7 +1561,7 @@ private:
 						start = comma + 1;
 						auto peq = part.find('=');
 						if (peq != std::string::npos && lower(trim(part.substr(0, peq))) == "spawnset")
-							rawMonSpawnMap()[unquote(key)] = atoi(trim(part.substr(peq + 1)).c_str());
+							rawMonSpawnMap()[unquote(key)] = (float)atof(trim(part.substr(peq + 1)).c_str());
 						else if (!part.empty())
 							rest += (rest.empty() ? "" : ",") + part;
 					}
