@@ -1,6 +1,7 @@
 #include "Core/Hero.hpp"
 #include "GameLayer.h"
 #include "HudLayer.h"
+#include "HPBar.h"
 #include "MyUtils/CCShake.h"
 #include "UI/ModeMenuLayer.hpp"
 #include "Systems/AiCompat.hpp"
@@ -1901,6 +1902,46 @@ void HudLayer::onPlayerInput()
 		disableAutoAI(); // pemain main lagi -> AI berhenti, hitung mundur dari awal
 }
 
+// Label "Ai Mode" di atas HpBar player, tampil hanya saat AI Mode (ModMenu) mengendalikan.
+static void updateAiModeLabel(CharacterBase *player, bool show)
+{
+	const int kTag = 0xA1;
+	auto bar = player->_hpBar;
+	if (!bar)
+		return;
+
+	auto node = bar->getChildByTag(kTag);
+	if (!node)
+	{
+		if (!show)
+			return;
+
+		const char *kText = "Ai Mode";
+		const char *kFont = "Fonts/Roboto-Medium.ttf";
+		const float kFontSize = 32; // digambar besar lalu diperkecil agar tajam
+		static const int kOff[8][2] = {{2, 0}, {-2, 0}, {0, 2}, {0, -2}, {2, 2}, {-2, 2}, {2, -2}, {-2, -2}};
+
+		auto text = CCLabelTTF::create(kText, kFont, kFontSize);
+		const Size textSize = text->getContentSize();
+		node = Node::create();
+		for (auto &o : kOff)
+		{
+			auto stroke = CCLabelTTF::create(kText, kFont, kFontSize);
+			stroke->setColor(ccc3(0, 0, 0));
+			stroke->setPosition(Vec2(o[0], o[1]));
+			node->addChild(stroke);
+		}
+		node->addChild(text);
+
+		// ukuran mengikuti HpBar: maks. 80% lebar bar dan tinggi 11
+		const Size barSize = bar->getHPBottom()->getContentSize();
+		node->setScale(std::min(barSize.width * 0.8f / textSize.width, 11.0f / textSize.height));
+		node->setPosition(Vec2(barSize.width / 2, barSize.height + 6));
+		bar->addChild(node, 2, kTag);
+	}
+	node->setVisible(show);
+}
+
 void HudLayer::updateAutoAI(float dt)
 {
 	auto gameLayer = getGameLayer();
@@ -1910,6 +1951,8 @@ void HudLayer::updateAutoAI(float dt)
 
 	if (_autoAIOn && !player->_isAI)
 		_autoAIOn = false; // AI dihentikan oleh sistem lain
+
+	updateAiModeLabel(player, _autoAIOn);
 
 	if (s_aiDelay < 0 || gameLayer->_isPause || player->_isAI || player->_isControlled || player->getState() == State::DEAD)
 		return;
