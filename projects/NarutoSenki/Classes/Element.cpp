@@ -35,8 +35,8 @@ void Monster::setID(const string &name, Role role, Group group, const string &fo
 
 	CCArray *animationArray = CCArray::create();
 	auto filePath = AiCompat::unitPath("Mon", name, folder);
-	if (!KTools::readXMLToArray(filePath, animationArray) ||
-		!KTools::validateUnitXml(filePath, animationArray, {0, 1, 6, 7}))
+	if (!KTools::readXMLToArray(filePath, animationArray, true) ||
+		!KTools::validateUnitXml(filePath, animationArray, {0, 1, 6, 7}, true))
 	{
 		_loadFailed = true;
 		return;

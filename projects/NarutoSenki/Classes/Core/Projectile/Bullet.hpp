@@ -28,8 +28,8 @@ public:
 		CCArray *animationArray = CCArray::create();
 		auto filePath = AiCompat::unitPath("Projectile", name, folder);
 		const bool needDead = AiCompat::behaviorIs(getName(), ProjectileEnum::Amaterasu);
-		if (!KTools::readXMLToArray(filePath, animationArray) ||
-			!(needDead ? KTools::validateUnitXml(filePath, animationArray, {0, 6, 7}) : KTools::validateUnitXml(filePath, animationArray, {0, 7})))
+		if (!KTools::readXMLToArray(filePath, animationArray, true) ||
+			!(needDead ? KTools::validateUnitXml(filePath, animationArray, {0, 6, 7}, true) : KTools::validateUnitXml(filePath, animationArray, {0, 7}, true)))
 		{
 			_loadFailed = true;
 			return;

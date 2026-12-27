@@ -7,7 +7,39 @@
 #include "../../../cocos2dx/platform/android/jni/JniHelper.h"
 #endif
 
-bool KTools::validateUnitXml(const string &filePath, CCArray *array, std::initializer_list<int> actionIndexes)
+// Kotak pesan error tanpa tombol OK, hilang sendiri setelah 1 detik.
+// Kotak lama diganti yang baru supaya tidak menumpuk.
+static void showErrorToast(const string &title, const string &message)
+{
+	CCLOG("%s: %s", title.c_str(), message.c_str());
+	auto scene = Director::sharedDirector()->getRunningScene();
+	if (!scene)
+		return;
+
+	static const int kToastTag = 0x7E5701;
+	scene->removeChildByTag(kToastTag);
+
+	const float width = winSize.width * 0.7f;
+	auto titleLabel = CCLabelTTF::create(title.c_str(), FONT_NAME, 14);
+	titleLabel->setColor(ccc3(255, 107, 107));
+	// lebar tetap, tinggi 0: path yang panjang turun baris
+	auto textLabel = CCLabelTTF::create(message.c_str(), FONT_NAME, 11, CCSizeMake(width - 16, 0), kCCTextAlignmentCenter);
+
+	const float titleH = titleLabel->getContentSize().height;
+	const float textH = textLabel->getContentSize().height;
+	const float height = titleH + textH + 24;
+
+	auto box = CCLayerColor::create(ccc4(0, 0, 0, 204), width, height);
+	box->setPosition(Vec2((winSize.width - width) / 2, winSize.height * 0.72f - height / 2));
+	titleLabel->setPosition(Vec2(width / 2, height - 8 - titleH / 2));
+	textLabel->setPosition(Vec2(width / 2, 8 + textH / 2));
+	box->addChild(titleLabel);
+	box->addChild(textLabel);
+	box->runAction(Sequence::create(DelayTime::create(1.0f), CCRemoveSelf::create(), nullptr));
+	scene->addChild(box, 10000, kToastTag);
+}
+
+bool KTools::validateUnitXml(const string &filePath, CCArray *array, std::initializer_list<int> actionIndexes, bool toast)
 {
 	bool ok = array != nullptr;
 	if (ok)
@@ -24,21 +56,26 @@ bool KTools::validateUnitXml(const string &filePath, CCArray *array, std::initia
 	}
 	if (!ok)
 	{
+		const string message = format("Data {} kosong atau tidak lengkap, unit dilewati", filePath);
 		static std::set<string> shown;
-		if (shown.insert("valid:" + filePath).second)
-			CCMessageBox(format("Data {} kosong atau tidak lengkap, unit dilewati", filePath).c_str(), "Unit XML Error");
+		if (toast)
+			showErrorToast("Unit XML Error", message);
+		else if (shown.insert("valid:" + filePath).second)
+			CCMessageBox(message.c_str(), "Unit XML Error");
 	}
 	return ok;
 }
 
-bool KTools::readXMLToArray(const string &filePath, CCArray *&array)
+bool KTools::readXMLToArray(const string &filePath, CCArray *&array, bool toast)
 {
 	unsigned long nSize;
 	auto data = (const char *)FileUtils::sharedFileUtils()->getFileData(filePath.c_str(), "r", &nSize);
 	if (data == nullptr)
 	{
 		static std::set<string> shown; // pop up sekali per file, supaya tidak berulang tiap skill dipakai
-		if (shown.insert(filePath).second)
+		if (toast)
+			showErrorToast("Read XML Error", format("Data {} tidak ada", filePath));
+		else if (shown.insert(filePath).second)
 			CCMessageBox(format("Data {} is null", filePath).c_str(), "Read XML Error");
 		return false;
 	}
@@ -47,7 +84,11 @@ bool KTools::readXMLToArray(const string &filePath, CCArray *&array)
 	delete data;
 	if (err)
 	{
-		CCMessageBox(format("XML Error: {}", tinyxml2::XMLDocument::ErrorIDToName(err)).c_str(), "Parse XML Error");
+		const string message = format("XML Error: {}", tinyxml2::XMLDocument::ErrorIDToName(err));
+		if (toast)
+			showErrorToast("Parse XML Error", message + " (" + filePath + ")");
+		else
+			CCMessageBox(message.c_str(), "Parse XML Error");
 		return false;
 	}
 

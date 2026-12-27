@@ -3346,7 +3346,7 @@ void CharacterBase::setMon(const string &requestedMon)
 	if (!hasEntry && resName == requestedMon && AiCompat::monXmlExists(requestedMon, folder))
 	{
 		CCArray *actions = CCArray::create();
-		if (KTools::readXMLToArray(AiCompat::unitPath("Mon", requestedMon, folder), actions) && actions->count() > 0)
+		if (KTools::readXMLToArray(AiCompat::unitPath("Mon", requestedMon, folder), actions, true) && actions->count() > 0)
 		{
 			CCArray *idle = (CCArray *)(actions->objectAtIndex(0));
 			CCArray *data = idle->count() > 0 ? (CCArray *)(idle->objectAtIndex(0)) : nullptr;
