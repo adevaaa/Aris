@@ -22,6 +22,9 @@ public:
 
 	bool _isColdChanged;
 
+	// true bila tombol diset tanpa cooldown dari Mod Menu
+	bool isNoCD();
+
 	bool init(const string &szImage);
 	bool isCanClick();
 	Rect getRect();

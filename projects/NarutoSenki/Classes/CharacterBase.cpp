@@ -4444,8 +4444,8 @@ void CharacterBase::sAttack(ABType type)
 			}
 			_isCanSkill1 = false;
 
-			scheduleOnce(schedule_selector(CharacterBase::enableSkill1), _sAttackCD1);
-			_skillReadyAt[0] = nowSeconds() + _sAttackCD1;
+			scheduleOnce(schedule_selector(CharacterBase::enableSkill1), skillCDValue(_sAttackCD1, 1));
+			_skillReadyAt[0] = nowSeconds() + skillCDValue(_sAttackCD1, 1);
 			break;
 		case SKILL2:
 			if (_isCanSkill2)
@@ -4460,8 +4460,8 @@ void CharacterBase::sAttack(ABType type)
 
 			_isCanSkill2 = false;
 
-			scheduleOnce(schedule_selector(CharacterBase::enableSkill2), _sAttackCD2);
-			_skillReadyAt[1] = nowSeconds() + _sAttackCD2;
+			scheduleOnce(schedule_selector(CharacterBase::enableSkill2), skillCDValue(_sAttackCD2, 2));
+			_skillReadyAt[1] = nowSeconds() + skillCDValue(_sAttackCD2, 2);
 
 			break;
 		case SKILL3:
@@ -4476,8 +4476,8 @@ void CharacterBase::sAttack(ABType type)
 			}
 			_isCanSkill3 = false;
 
-			scheduleOnce(schedule_selector(CharacterBase::enableSkill3), _sAttackCD3);
-			_skillReadyAt[2] = nowSeconds() + _sAttackCD3;
+			scheduleOnce(schedule_selector(CharacterBase::enableSkill3), skillCDValue(_sAttackCD3, 3));
+			_skillReadyAt[2] = nowSeconds() + skillCDValue(_sAttackCD3, 3);
 			break;
 		default:
 			break;
@@ -5877,4 +5877,17 @@ void CharacterBase::updateHpBar()
 {
 	if (_hpBar)
 		_hpBar->loseHP(getHpPercent());
+}
+
+uint32_t CharacterBase::skillCDValue(uint32_t cd, int skillIdx)
+{
+	return (isPlayer() && HudLayer::s_noCD[skillIdx - 1]) ? 0 : cd;
+}
+
+uint32_t CharacterBase::applyHpLock(uint32_t var)
+{
+	const uint32_t locked = HudLayer::s_hpPreset;
+	if (locked != 0 && HudLayer::s_hpLock && isPlayer() && var < locked)
+		return locked;
+	return var;
 }

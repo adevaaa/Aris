@@ -2,6 +2,34 @@
 #include "CharacterBase.h"
 #include "HudLayer.h"
 
+// Indeks tombol untuk HudLayer::s_noCD: 0-4 = skill01-05, 5-8 = item1-4. -1 = bukan tombol CD.
+bool ActionButton::isNoCD()
+{
+	int idx = -1;
+	switch (_abType)
+	{
+	case SKILL1: idx = 0; break;
+	case SKILL2: idx = 1; break;
+	case SKILL3: idx = 2; break;
+	case OUGIS1: idx = 3; break;
+	case OUGIS2: idx = 4; break;
+	case Item1: idx = 5; break;
+	case GearItem:
+		if (_delegate)
+		{
+			if (_delegate->getItem2Button() == this)
+				idx = 6;
+			else if (_delegate->getItem3Button() == this)
+				idx = 7;
+			else if (_delegate->getItem4Button() == this)
+				idx = 8;
+		}
+		break;
+	default: break;
+	}
+	return idx >= 0 && HudLayer::s_noCD[idx];
+}
+
 ActionButton::ActionButton()
 {
 	_isDoubleSkill = false;
@@ -207,6 +235,22 @@ void ActionButton::beganAnimation(bool isLock)
 
 	if (markSprite && _abType != OUGIS1 && _abType != OUGIS2)
 	{
+		// Cooldown nonaktif: tidak ada animasi/hitungan CD sama sekali (CD = 0)
+		if (isNoCD())
+		{
+			clearClick();
+			markSprite->stopAllActions();
+			markSprite->setPercentage(0);
+			unschedule(schedule_selector(ActionButton::updateCDLabel));
+			setTimeCount(0);
+			if (cdLabel)
+			{
+				cdLabel->removeFromParent();
+				cdLabel = nullptr;
+			}
+			return;
+		}
+
 		if (!_freezeAction || _isColdChanged)
 		{
 			if (_isColdChanged)

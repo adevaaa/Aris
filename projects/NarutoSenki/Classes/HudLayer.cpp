@@ -2,6 +2,7 @@
 #include "GameLayer.h"
 #include "HudLayer.h"
 #include "MyUtils/CCShake.h"
+#include "UI/ModeMenuLayer.hpp"
 #include "Systems/AiCompat.hpp"
 #include "CCLuaEngine.h"
 #include <algorithm>
@@ -157,9 +158,24 @@ void HudLayer::onExit()
 	}
 }
 
+int HudLayer::s_aiDelay = -1;
+uint32_t HudLayer::s_hpPreset = 0;
+uint32_t HudLayer::s_hpOldMax = 0;
+bool HudLayer::s_hpLock = true;
+int HudLayer::s_hpChoice = 0;
+bool HudLayer::s_noCD[9] = {false};
+
 bool HudLayer::init()
 {
 	RETURN_FALSE_IF(!Layer::init());
+
+	// Fitur Mode Menu selalu mati di awal game
+	s_aiDelay = -1;
+	s_hpPreset = 0;
+	s_hpOldMax = 0;
+	s_hpChoice = 0;
+	for (auto &b : s_noCD)
+		b = false;
 
 	texUI = TextureCache::sharedTextureCache()->addImage("UI.png");
 	// TODO: Remove batch node when upgrading to cocos2d-x V4
@@ -171,11 +187,19 @@ bool HudLayer::init()
 
 void HudLayer::JoyStickRelease()
 {
+	_joyHeld = false;
+	onPlayerInput();
+	if (_autoAIOn && s_aiDelay == 0)
+		return;
 	getGameLayer()->JoyStickRelease();
 }
 
 void HudLayer::JoyStickUpdate(Vec2 direction)
 {
+	_joyHeld = true;
+	onPlayerInput();
+	if (_autoAIOn && s_aiDelay == 0)
+		return; // AI Mode 0s: pemain langsung digantikan AI, input diabaikan
 	getGameLayer()->JoyStickUpdate(direction);
 }
 
@@ -316,6 +340,37 @@ void HudLayer::initHeroInterface()
 	hengLabel->setAnchorPoint(Vec2(0.5f, 1));
 	hengLabel->setPosition(Vec2(winWidth - 37, KonoLabel->getPositionY() + 2));
 	addChild(hengLabel, 5000);
+
+	if (modMenuConfig().enabled)
+	// Tombol Mode Menu (Img/ModeMenu.png / Img/ModMenu.png) di bawah skor total kill Konoha : Akatsuki, bisa digeser.
+		// Kalau gambarnya tidak ditemukan, dipakai tombol teks "MODE" supaya menu tetap bisa dibuka.
+		{
+			const ModMenuConfig &cfg = modMenuConfig();
+			const char *kBtnPaths[] = {cfg.buttonImage.c_str(), "Img/ModMenu/ModMenu.png", "Img/ModMenu.png", "ModMenu.png"};
+			Node *modeNode = nullptr;
+			float modeScale = cfg.buttonScale; // 512x512 -> ~77 unit, sebesar joystick
+			if (auto path = modeMenuFindFile(kBtnPaths, 4))
+	{
+	    modeNode = Sprite::create(path);
+	    if (modeNode && cfg.buttonSpin)
+	        modeNode->runAction(RepeatForever::create(RotateBy::create(2.0f, -360.0f)));
+	}
+			if (!modeNode)
+			{
+				CCLOGERROR("Img/ModMenu/ModMenu.png not found, using text button");
+				auto label = CCLabelTTF::create("MODE", "Fonts/njNaruto.ttf", 15);
+				label->setColor(ccc3(255, 160, 50));
+				modeNode = label;
+				modeScale = 1.0f;
+			}
+			// Tombol bisa digeser ke mana saja (tahan lalu geser); tap singkat membuka Mode Menu.
+			auto modeBtn = ModeMenuDragButton::create(modeNode, modeScale, [this]() { onModeMenuClick(nullptr); });
+			// Posisi awal: tengah baris kill, di bawah baris itu (kalau belum pernah digeser).
+			// Baris kill: x = winWidth-114 .. winWidth-32, y = winHeight-46 .. kira-kira winHeight-66.
+			modeBtn->restoreOr(Vec2(winWidth - 73, winHeight - 100 - modeBtn->getContentSize().height * modeScale / 2));
+			addChild(modeBtn, 5000);
+		}
+	schedule(schedule_selector(HudLayer::updateAutoAI), 0.1f);
 
 	auto currentPlayer = getGameLayer()->currentPlayer;
 	auto currCharName = currentPlayer->getName();
@@ -1357,6 +1412,11 @@ Sprite *HudLayer::createReport(const string &slayer, const string &dead, float &
 
 void HudLayer::attackButtonClick(ABType type)
 {
+	if (type == NAttack)
+		_atkHeld = true;
+	onPlayerInput();
+	if (_autoAIOn && s_aiDelay == 0)
+		return;
 	getGameLayer()->attackButtonClick(type);
 }
 
@@ -1367,6 +1427,10 @@ void HudLayer::gearButtonClick(GearType type)
 
 void HudLayer::attackButtonRelease()
 {
+	_atkHeld = false;
+	onPlayerInput();
+	if (_autoAIOn && s_aiDelay == 0)
+		return;
 	getGameLayer()->attackButtonRelease();
 }
 
@@ -1390,6 +1454,10 @@ bool HudLayer::getSkillFinish()
 
 bool HudLayer::getOugisEnable(bool isCKR2)
 {
+	// Tanpa cooldown: ougis (skill04/05) tidak butuh CKR
+	if (s_noCD[isCKR2 ? 4 : 3])
+		return true;
+
 	if (!isCKR2)
 	{
 		uint32_t ckr = getGameLayer()->currentPlayer->getCKR();
@@ -1404,6 +1472,10 @@ bool HudLayer::getOugisEnable(bool isCKR2)
 
 void HudLayer::costCKR(uint32_t value, bool isCKR2)
 {
+	// Tanpa cooldown: ougis tidak memotong CKR
+	if (s_noCD[isCKR2 ? 4 : 3])
+		return;
+
 	if (!isCKR2)
 	{
 		uint32_t ckr = getGameLayer()->currentPlayer->getCKR();
@@ -1726,4 +1798,187 @@ void HudLayer::resetSkillButtons()
 	skill3Button->reset();
 	skill4Button->reset();
 	skill5Button->reset();
+}
+
+// ===================== Mode Menu =====================
+
+void HudLayer::onModeMenuClick(Ref *sender)
+{
+	if (_modeMenuLayer)
+	{
+		closeModeMenu();
+		return;
+	}
+	_modeMenuLayer = ModeMenuLayer::create(this);
+	if (_modeMenuLayer)
+		addChild(_modeMenuLayer, 20000);
+}
+
+void HudLayer::closeModeMenu()
+{
+	if (!_modeMenuLayer)
+		return;
+	auto layer = _modeMenuLayer;
+	_modeMenuLayer = nullptr;
+	// dilepas di frame berikutnya supaya aman dipanggil dari dalam callback sentuhnya sendiri
+	layer->runAction(CallFunc::create([layer]() { layer->removeFromParent(); }));
+}
+
+void HudLayer::addCoins(uint32_t amount)
+{
+	auto gameLayer = getGameLayer();
+	auto player = gameLayer->currentPlayer;
+	if (!player || amount == 0)
+		return;
+
+	player->addCoin(amount);
+	gameLayer->getHudLayer()->coinLabel->setString(to_cstr((int)player->getCoin()));
+}
+
+// HP: max HP & HP pemain jadi sebesar value (dikunci bila hpLock = true). 0 = kembali normal.
+void HudLayer::applyHp(int choice)
+{
+	auto gameLayer = getGameLayer();
+	auto player = gameLayer ? gameLayer->currentPlayer : nullptr;
+	if (!player || player->getState() == State::DEAD)
+		return;
+
+	s_hpChoice = choice;
+	if (choice <= 0)
+	{
+		// matikan dulu kuncinya, lalu kembalikan max HP asli kalau sebelumnya diubah
+		s_hpPreset = 0;
+		if (s_hpOldMax != 0)
+		{
+			player->setMaxHPValue(s_hpOldMax, false);
+			player->setHPValue(MIN(player->getHP(), s_hpOldMax));
+			s_hpOldMax = 0;
+		}
+		if (choice < 0) // GodMode: HP saat ini dikunci
+		{
+			s_hpLock = true;
+			s_hpPreset = player->getHP() > 0 ? player->getHP() : 1;
+		}
+		return;
+	}
+	const uint32_t value = (uint32_t)choice;
+
+	if (s_hpOldMax == 0)
+		s_hpOldMax = player->getMaxHP();
+	s_hpLock = modMenuConfig().hpLock;
+	s_hpPreset = value;
+	player->setMaxHPValue(value, false);
+	player->setHPValue(value);
+}
+
+void HudLayer::disableAutoAI()
+{
+	auto player = getGameLayer()->currentPlayer;
+	_autoAIOn = false;
+	if (!player || !player->_isAI)
+		return;
+	player->unschedule(schedule_selector(CharacterBase::setAI));
+	player->_isAI = false;
+	if (player->getState() == State::WALK)
+		player->idle();
+	_isAllButtonLocked = false;
+}
+
+void HudLayer::applyAIDelay(int delay)
+{
+	auto hud = getGameLayer()->getHudLayer();
+	s_aiDelay = delay;
+	hud->_idleTime = 0;
+	if (delay < 0 && hud->_autoAIOn)
+		hud->disableAutoAI();
+}
+
+// Dipanggil setiap ada input pemain (joystick / tombol).
+void HudLayer::onPlayerInput()
+{
+	_idleTime = 0;
+	if (_autoAIOn && s_aiDelay > 0)
+		disableAutoAI(); // pemain main lagi -> AI berhenti, hitung mundur dari awal
+}
+
+void HudLayer::updateAutoAI(float dt)
+{
+	auto gameLayer = getGameLayer();
+	auto player = gameLayer ? gameLayer->currentPlayer : nullptr;
+	if (!player)
+		return;
+
+	if (_autoAIOn && !player->_isAI)
+		_autoAIOn = false; // AI dihentikan oleh sistem lain
+
+	if (s_aiDelay < 0 || gameLayer->_isPause || player->_isAI || player->_isControlled || player->getState() == State::DEAD)
+		return;
+
+	if (_joyHeld || _atkHeld)
+	{
+		_idleTime = 0;
+		return;
+	}
+
+	_idleTime += dt;
+	if (_idleTime >= (float)s_aiDelay)
+	{
+		player->unschedule(schedule_selector(CharacterBase::setAI)); // cegah jadwal ganda
+		player->doAI();
+		_isAllButtonLocked = false;
+		_autoAIOn = true;
+	}
+}
+
+void HudLayer::applyNoCD(int idx, bool on)
+{
+	if (idx < 0 || idx >= 9)
+		return;
+	s_noCD[idx] = on;
+	if (!on)
+		return;
+
+	auto gameLayer = getGameLayer();
+	auto player = gameLayer->currentPlayer;
+	auto hud = gameLayer->getHudLayer();
+	ActionButton *buttons[9] = {hud->skill1Button, hud->skill2Button, hud->skill3Button, hud->skill4Button, hud->skill5Button,
+								hud->item1Button, hud->getItem2Button(), hud->getItem3Button(), hud->getItem4Button()};
+
+	if (player)
+	{
+		switch (idx)
+		{
+		case 0:
+			player->unschedule(schedule_selector(CharacterBase::enableSkill1));
+			player->_isCanSkill1 = true;
+			break;
+		case 1:
+			player->unschedule(schedule_selector(CharacterBase::enableSkill2));
+			player->_isCanSkill2 = true;
+			break;
+		case 2:
+			player->unschedule(schedule_selector(CharacterBase::enableSkill3));
+			player->_isCanSkill3 = true;
+			break;
+		case 3:
+		case 4:
+			// Buka kunci ougis walaupun level belum cukup (urutan sama dengan saat naik level)
+			if (buttons[idx] && buttons[idx]->lockLabel1)
+			{
+				hud->setCKRLose(idx == 4);
+				gameLayer->removeOugisMark(idx == 3 ? 1 : 2);
+			}
+			if (idx == 3)
+				player->_isCanOugis1 = true;
+			else
+				player->_isCanOugis2 = true;
+			break;
+		default:
+			break;
+		}
+	}
+
+	// buang cooldown yang sedang berjalan (skill01-03 & item)
+	if (idx != 3 && idx != 4 && buttons[idx])
+		buttons[idx]->reset();
 }

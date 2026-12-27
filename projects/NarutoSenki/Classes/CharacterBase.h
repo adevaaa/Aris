@@ -623,8 +623,11 @@ public:
 		}
 	}
 	// character extensions
+	// Mod Menu: HP & tanpa cooldown
+	uint32_t applyHpLock(uint32_t var);
+	uint32_t skillCDValue(uint32_t cd, int skillIdx);
 	void setHPValue(uint32_t var, bool isUpdateHpBar = true) {
-		setHP(var);
+		setHP(applyHpLock(var));
 		if (isUpdateHpBar)
 			updateHpBar();
 	}
