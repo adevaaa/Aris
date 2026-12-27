@@ -136,9 +136,6 @@ public:
 	void onLeft();
 
 	bool _isSurrender;
-	// tombol di menu Pause; aktif lagi tiap pertandingan baru
-	bool _isEnemyAiOn = true;
-	bool _isTeamAiOn = true;
 
 	bool _enableGear;
 	bool _enableGuardian;

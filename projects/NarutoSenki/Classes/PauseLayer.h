@@ -13,8 +13,6 @@ public:
 	MenuItem *bgm_btn = nullptr;
 	MenuItem *voice_btn = nullptr;
 	MenuItem *pre_btn = nullptr;
-	MenuItem *enemyAi_btn = nullptr;
-	MenuItem *teamAi_btn = nullptr;
 
 	static PauseLayer *create(RenderTexture *snapshoot);
 
@@ -26,6 +24,4 @@ private:
 	void onBGM(Ref *sender);
 	void onPreload(Ref *sender);
 	void onVoice(Ref *sender);
-	void onEnemyAi(Ref *sender);
-	void onTeamAi(Ref *sender);
 };

@@ -604,13 +604,14 @@ public:
 	/** Perform default AI logic (Hero::perform) */
 	virtual void setAI(float dt)
 	{
-		// AI Enemy / AI Team dimatikan dari menu Pause: diam di tempat.
+		// AI Enemy / AI Team dimatikan dari Mod Menu: diam di tempat.
 		// Karakter pemain beserta clone/summon-nya dan guardian tidak terpengaruh.
 		auto me = getGameLayer()->currentPlayer;
 		if (me && this != me && _master != me && !isGuardian())
 		{
-			const bool aiOn = getGroup() == me->getGroup() ? getGameLayer()->_isTeamAiOn : getGameLayer()->_isEnemyAiOn;
-			if (!aiOn)
+			// clone/summon mengikuti pemiliknya
+			CharacterBase *owner = _master ? _master : this;
+			if (owner->_modAiOff)
 			{
 				if (_state == State::WALK)
 					idle();

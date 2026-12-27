@@ -5,6 +5,7 @@
 #define DESKTOP_UI_SCALE 0.8f
 #define DESKTOP_UI_MASK_SCALE 0.8f + 0.04f
 
+class Hero;
 class MiniIcon : public Sprite
 {
 public:
@@ -148,6 +149,16 @@ public:
 	static uint32_t s_hpOldMax; // max HP sebelum fitur HP dinyalakan
 	static void applyAIDelay(int delay);
 	static void applyNoCD(int idx, bool on);
+
+	// ---- Mod Menu: AI / Coins / HP / Cooldown untuk tim ----
+	static vector<Hero *> modHeroes(bool enemy); // tanpa pemain, urutan sesuai pertandingan
+	static int s_teamHpChoice;
+	static bool s_teamHpLock;
+	static bool s_teamNoCD[9];
+	static void addTeamCoins(uint32_t amount);
+	static void applyTeamHp(int choice);
+	static void applyTeamNoCD(int idx, bool on);
+	void updateTeamNoCD();
 
 	void onModeMenuClick(Ref *sender);
 	void closeModeMenu();

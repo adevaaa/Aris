@@ -165,6 +165,9 @@ uint32_t HudLayer::s_hpOldMax = 0;
 bool HudLayer::s_hpLock = true;
 int HudLayer::s_hpChoice = 0;
 bool HudLayer::s_noCD[9] = {false};
+int HudLayer::s_teamHpChoice = 0;
+bool HudLayer::s_teamHpLock = true;
+bool HudLayer::s_teamNoCD[9] = {false};
 
 bool HudLayer::init()
 {
@@ -176,6 +179,9 @@ bool HudLayer::init()
 	s_hpOldMax = 0;
 	s_hpChoice = 0;
 	for (auto &b : s_noCD)
+		b = false;
+	s_teamHpChoice = 0;
+	for (auto &b : s_teamNoCD)
 		b = false;
 
 	texUI = TextureCache::sharedTextureCache()->addImage("UI.png");
@@ -1860,6 +1866,8 @@ void HudLayer::applyHp(int choice)
 			player->setHPValue(MIN(player->getHP(), s_hpOldMax));
 			s_hpOldMax = 0;
 		}
+		if (hero->getState() == State::DEAD)
+			continue; // yang sedang mati hanya dikembalikan ke normal
 		if (choice < 0) // GodMode: HP saat ini dikunci
 		{
 			s_hpLock = true;
@@ -1958,6 +1966,7 @@ void HudLayer::updateAutoAI(float dt)
 		_autoAIOn = false; // AI dihentikan oleh sistem lain
 
 	updateAiModeLabel(player, _autoAIOn);
+	updateTeamNoCD();
 
 	if (s_aiDelay < 0 || gameLayer->_isPause || player->_isAI || player->_isControlled || player->getState() == State::DEAD)
 		return;
@@ -1975,6 +1984,105 @@ void HudLayer::updateAutoAI(float dt)
 		player->doAI();
 		_isAllButtonLocked = false;
 		_autoAIOn = true;
+	}
+}
+
+vector<Hero *> HudLayer::modHeroes(bool enemy)
+{
+	vector<Hero *> list;
+	auto gameLayer = getGameLayer();
+	auto me = gameLayer ? gameLayer->currentPlayer : nullptr;
+	if (!me)
+		return list;
+	for (auto hero : gameLayer->_CharacterArray)
+	{
+		if (hero != me && hero->isCom() && (hero->getGroup() != me->getGroup()) == enemy)
+			list.push_back(hero);
+	}
+	return list;
+}
+
+void HudLayer::addTeamCoins(uint32_t amount)
+{
+	for (auto hero : modHeroes(false))
+		hero->addCoin(amount);
+}
+
+void HudLayer::applyTeamHp(int choice)
+{
+	s_teamHpChoice = choice;
+	s_teamHpLock = choice < 0 || modMenuConfig().hpLock;
+	for (auto hero : modHeroes(false))
+	{
+		hero->_modHpPreset = 0;
+		if (hero->_modHpOldMax != 0)
+		{
+			hero->setMaxHPValue(hero->_modHpOldMax, false);
+			hero->setHPValue(MIN(hero->getHP(), hero->_modHpOldMax));
+			hero->_modHpOldMax = 0;
+		}
+		if (choice < 0) // GodMode
+			hero->_modHpPreset = hero->getHP() > 0 ? hero->getHP() : 1;
+		else if (choice > 0)
+		{
+			hero->_modHpOldMax = hero->getMaxHP();
+			hero->_modHpPreset = (uint32_t)choice;
+			hero->setMaxHPValue((uint32_t)choice, false);
+			hero->setHPValue((uint32_t)choice);
+		}
+	}
+}
+
+void HudLayer::applyTeamNoCD(int idx, bool on)
+{
+	if (idx >= 0 && idx < 9)
+		s_teamNoCD[idx] = on;
+}
+
+// Dipanggil tiap tik: buka lagi skill / item rekan yang dibuat tanpa cooldown.
+void HudLayer::updateTeamNoCD()
+{
+	bool any = false;
+	for (bool b : s_teamNoCD)
+		any = any || b;
+	if (!any)
+		return;
+
+	for (auto hero : modHeroes(false))
+	{
+		if (s_teamNoCD[0])
+			hero->_isCanSkill1 = true;
+		if (s_teamNoCD[1])
+			hero->_isCanSkill2 = true;
+		if (s_teamNoCD[2])
+			hero->_isCanSkill3 = true;
+		if (s_teamNoCD[3])
+		{
+			hero->_isCanOugis1 = true;
+			hero->setCKR(45000);
+		}
+		if (s_teamNoCD[4])
+		{
+			hero->_isCanOugis2 = true;
+			hero->setCKR2(50000);
+		}
+		if (s_teamNoCD[5])
+			hero->_isCanItem1 = true;
+		// Item2-4 = gear ke-1 s/d ke-3 yang dimiliki rekan itu
+		int slot = 0;
+		for (auto gear : hero->getGearArray())
+		{
+			if (slot < 3 && s_teamNoCD[6 + slot])
+			{
+				if (gear == GearType::Gear00)
+					hero->_isCanGear00 = true;
+				else if (gear == GearType::Gear03)
+					hero->_isCanGear03 = true;
+				else if (gear == GearType::Gear06)
+					hero->_isCanGear06 = true;
+			}
+			++slot;
+		}
 	}
 }
 

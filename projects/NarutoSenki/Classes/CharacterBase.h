@@ -625,6 +625,11 @@ public:
 	// character extensions
 	// Mod Menu: HP & tanpa cooldown
 	uint32_t applyHpLock(uint32_t var);
+	// Mod Menu per karakter; otomatis kembali normal tiap pertandingan baru
+	bool _modAiOff = false;		   // AI Team / AI Enemy dimatikan
+	uint32_t _modHpPreset = 0;	   // HP Team: nilai HP yang dikunci
+	uint32_t _modHpOldMax = 0;	   // HP Team: max HP asli
+	bool isModTeammate();		   // rekan satu tim pemain (bukan pemain sendiri)
 	uint32_t skillCDValue(uint32_t cd, int skillIdx);
 	void setHPValue(uint32_t var, bool isUpdateHpBar = true) {
 		setHP(applyHpLock(var));

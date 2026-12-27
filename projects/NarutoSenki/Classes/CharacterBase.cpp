@@ -4204,6 +4204,9 @@ void CharacterBase::doLuaTransform(float dt)
 	newChar->_flogNum = _flogNum;
 	newChar->isBaseDanger = isBaseDanger;
 	newChar->_isAI = _isAI;
+	newChar->_modAiOff = _modAiOff;
+	newChar->_modHpPreset = _modHpPreset;
+	newChar->_modHpOldMax = _modHpOldMax;
 
 	// efek gear
 	newChar->_isCanGear00 = _isCanGear00;
@@ -4344,7 +4347,7 @@ void CharacterBase::attack(ABType type)
 		break;
 	case OUGIS1:
 		if ((isNotPlayer() || _isAI) && !(_isControlled && _controller && _controller->isPlayer()) &&
-			!(isPlayer() && HudLayer::s_noCD[3])) // tanpa cooldown: AI juga tidak memotong chakra
+			!(isPlayer() && HudLayer::s_noCD[3]) && !(HudLayer::s_teamNoCD[3] && isModTeammate())) // tanpa cooldown: AI juga tidak memotong chakra
 		{
 			uint32_t ckr = getCKR();
 			if (ckr >= 15000)
@@ -4372,7 +4375,7 @@ void CharacterBase::attack(ABType type)
 		break;
 	case OUGIS2:
 		if ((isNotPlayer() || _isAI) && !(_isControlled && _controller && _controller->isPlayer()) &&
-			!(isPlayer() && HudLayer::s_noCD[4])) // tanpa cooldown: AI juga tidak memotong chakra
+			!(isPlayer() && HudLayer::s_noCD[4]) && !(HudLayer::s_teamNoCD[4] && isModTeammate())) // tanpa cooldown: AI juga tidak memotong chakra
 		{
 			uint32_t ckr2 = getCKR2();
 			if (ckr2 >= 25000)
@@ -5902,9 +5905,19 @@ void CharacterBase::updateHpBar()
 		_hpBar->loseHP(getHpPercent());
 }
 
+bool CharacterBase::isModTeammate()
+{
+	auto me = getGameLayer()->currentPlayer;
+	return me && this != me && isCom() && getGroup() == me->getGroup();
+}
+
 uint32_t CharacterBase::skillCDValue(uint32_t cd, int skillIdx)
 {
-	return (isPlayer() && HudLayer::s_noCD[skillIdx - 1]) ? 0 : cd;
+	if (isPlayer() && HudLayer::s_noCD[skillIdx - 1])
+		return 0;
+	if (HudLayer::s_teamNoCD[skillIdx - 1] && isModTeammate())
+		return 0;
+	return cd;
 }
 
 uint32_t CharacterBase::applyHpLock(uint32_t var)
@@ -5912,5 +5925,7 @@ uint32_t CharacterBase::applyHpLock(uint32_t var)
 	const uint32_t locked = HudLayer::s_hpPreset;
 	if (locked != 0 && HudLayer::s_hpLock && isPlayer() && var < locked)
 		return locked;
+	if (_modHpPreset != 0 && HudLayer::s_teamHpLock && var < _modHpPreset)
+		return _modHpPreset;
 	return var;
 }

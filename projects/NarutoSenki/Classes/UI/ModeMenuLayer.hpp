@@ -2,6 +2,7 @@
 #include "HudLayer.h"
 #include "GameLayer.h"
 #include "CharacterBase.h"
+#include "Core/Hero.hpp"
 #include "CCLuaEngine.h"
 extern "C"
 {
@@ -24,7 +25,9 @@ struct ModMenuConfig
 	std::string optionFont = "Fonts/ReggaeOne.ttf";
 	float panelScale = 0.60f, headerSize = 13.0f, optionSize = 10.0f, closeSize = 26.0f;
 	ccColor3B headerColor = ccc3(255, 160, 50), onColor = ccc3(255, 255, 255), offColor = ccc3(128, 128, 128);
-	std::string titleCoins = "Coins", titleAI = "AI Mode", titleHp = "HP", titleCD = "Cooldown";
+	std::string titleCoins = "Coins", titleAI = "AI Player", titleHp = "HP", titleCD = "Cooldown";
+	std::string titleAITeam = "AI Team", titleAIEnemy = "AI Enemy";
+	std::string titleCoinsTeam = "Coins Team", titleHpTeam = "HP Team", titleCDTeam = "Cooldown Team";
 	std::vector<std::pair<std::string, int>> coins = {{" 1k ", 1000}, {" 2k ", 2000}, {" 3k ", 3000}, {" 4k ", 4000}, {" 5k ", 5000}};
 	std::vector<int> aiDelays = {0, 3, 5, 10, 15, 20};
 	std::vector<int> hpValues = {10000, 50000, 100000, -1}; // -1 = GodMode
@@ -103,6 +106,11 @@ inline ModMenuConfig loadModMenuConfig()
 		readStr("optionFont", c.optionFont);
 		readStr("titleCoins", c.titleCoins);
 		readStr("titleAI", c.titleAI);
+		readStr("titleAITeam", c.titleAITeam);
+		readStr("titleAIEnemy", c.titleAIEnemy);
+		readStr("titleCoinsTeam", c.titleCoinsTeam);
+		readStr("titleHpTeam", c.titleHpTeam);
+		readStr("titleCDTeam", c.titleCDTeam);
 		readStr("titleHp", c.titleHp);
 		lua_getfield(L, t, "hpLock");
 		if (lua_isboolean(L, -1))
@@ -324,6 +332,9 @@ private:
 //  - HP       : tap nilai -> HP pemain jadi sebesar nilai (putih = aktif), tap lagi -> normal.
 //               hpLock di ModMenu.lua: true = HP tidak berkurang.
 //  - Cooldown : tap nilai -> tombol skill/item yang dipilih jadi tanpa cooldown (putih = aktif).
+//  - Judul    : tap untuk ganti mode: pemain -> Team (AI juga -> Enemy) -> pemain.
+//               AI Team / Enemy: panah pilih karakter, tap = hidup (putih) / mati (abu-abu).
+//               Mode yang tidak punya karakter (mis. Team di 1v1) dilewati.
 //  - Panah    : ganti nilai (loop). Kalau fitur sedang aktif, nilai baru langsung dipakai.
 // Header-only supaya tidak perlu mengubah file build.
 class ModeMenuLayer : public Layer
@@ -341,6 +352,11 @@ public:
 	struct Sel
 	{
 		Group group;
+		int mode = 0; // 0 = pemain, 1 = Team, 2 = Enemy (hanya AI)
+		Node *title = nullptr;
+		CCRect titleRect;
+		vector<CCLabelTTF *> titleLabels;
+		vector<pair<string, int>> baseItems; // pilihan mode pemain
 		vector<pair<string, int>> items; // coin: nilai preset, ai: detik, godmode: 0 = Tidak / 1 = Ya, cd: indeks tombol (0-8)
 		int idx = 0;
 		vector<CCLabelTTF *> labels;		  // 8 bayangan hitam + 1 teks utama (yang terakhir)
@@ -407,6 +423,13 @@ public:
 		for (size_t i = 0; i < _sels.size(); ++i)
 		{
 			auto &sel = _sels[i];
+			if (sel.titleRect.containsPoint(p))
+			{
+				playSelectSound();
+				nextMode(sel);
+				refresh();
+				return;
+			}
 			const int n = (int)sel.items.size();
 
 			int step = 0;
@@ -470,6 +493,7 @@ private:
 	CCRect _panelRect;
 	CCRect _closeRect;
 	vector<Sel> _sels;
+	vector<string> _titles; // judul dasar tiap baris
 	bool _closing = false;
 
 	void playSelectSound()
@@ -591,6 +615,13 @@ private:
 		{
 			auto probe = CCLabelTTF::create(r.title, kHeaderFont, kHeaderSize);
 			headerW = std::max(headerW, probe->getContentSize().width + 4);
+			for (int mode = 0; mode < 3; ++mode)
+			{
+				if (mode == 2 && r.group != GAI)
+					continue;
+				auto other = CCLabelTTF::create(titleText(r.group, mode, r.title).c_str(), kHeaderFont, kHeaderSize);
+				headerW = std::max(headerW, other->getContentSize().width + 4);
+			}
 		}
 
 		// kolom kiri = judul (rata kiri), kolom kanan = selector (di tengah sisa lebar)
@@ -607,12 +638,17 @@ private:
 
 			// judul
 			CCLabelTTF *unused = nullptr;
-			auto title = makeText(rows[i].title, kHeaderFont, kHeaderSize, kHeaderColor(), unused);
-			title->setPosition(Vec2(left, y - title->getContentSize().height / 2));
-			addChild(title, 1);
-
 			Sel sel;
 			sel.group = rows[i].group;
+			// judul dibuat dengan ukuran kolom penuh supaya seluruh kolom bisa ditekan
+			const string titleStr = titleText(rows[i].group, 0, rows[i].title);
+			auto title = makeText(titleStr.c_str(), kHeaderFont, kHeaderSize, kHeaderColor(), unused, &sel.titleLabels);
+			title->setPosition(Vec2(left, y - title->getContentSize().height / 2));
+			addChild(title, 1);
+			sel.title = title;
+			sel.titleRect = CCRect(left - 4, y - title->getContentSize().height / 2 - 6, headerW + 8, title->getContentSize().height + 12);
+			_titles.push_back(rows[i].title);
+			sel.baseItems = rows[i].items;
 			sel.items = rows[i].items;
 			sel.idx = initialIndex(sel);
 
@@ -623,7 +659,8 @@ private:
 					longest = k;
 
 			CCLabelTTF *mainLabel = nullptr;
-			auto node = makeText(sel.items[longest].first.c_str(), kOptionFont, kOptionSize, kOffColor(), mainLabel, &sel.labels);
+			const string widest = sel.group == GAI ? "Enemy4" : sel.items[longest].first;
+			auto node = makeText(widest.c_str(), kOptionFont, kOptionSize, kOffColor(), mainLabel, &sel.labels);
 			const Size sz = node->getContentSize();
 			node->setPosition(Vec2(selMidX - sz.width / 2, y - sz.height / 2));
 			addChild(node, 1);
@@ -696,19 +733,77 @@ private:
 		return CCRect(pos.x - w / 2 - pad, pos.y - h / 2 - pad, w + pad * 2, h + pad * 2);
 	}
 
+	// ---------------------------------------------------------------- mode judul ----
+	// spasi di kiri-kanan supaya huruf tepi tidak terpotong
+	static string titleText(Group g, int mode, const char *base)
+	{
+		const auto &c = modMenuConfig();
+		if (g == GAI)
+			return " " + (mode == 0 ? c.titleAI : mode == 1 ? c.titleAITeam : c.titleAIEnemy) + " ";
+		if (mode == 0)
+			return base;
+		return " " + (g == GCoin ? c.titleCoinsTeam : g == GHp ? c.titleHpTeam : c.titleCDTeam) + " ";
+	}
+
+	void nextMode(Sel &s)
+	{
+		const size_t row = &s - &_sels[0];
+		const int count = s.group == GAI ? 3 : 2;
+		int mode = s.mode;
+		do
+			mode = (mode + 1) % count;
+		while (mode != 0 && HudLayer::modHeroes(mode == 2).empty());
+		s.mode = mode;
+
+		if (s.group == GAI && mode != 0)
+		{
+			s.items.clear();
+			const int n = (int)HudLayer::modHeroes(mode == 2).size();
+			for (int k = 0; k < n; ++k)
+				s.items.push_back({(mode == 2 ? "Enemy" : "Team") + std::to_string(k + 1), k});
+		}
+		else
+			s.items = s.baseItems;
+		s.idx = initialIndex(s);
+		setSelText(s);
+		const string t = titleText(s.group, mode, _titles[row].c_str());
+		for (auto l : s.titleLabels)
+			l->setString(t.c_str());
+		// teks tetap rata kiri walau panjangnya berubah
+		const float shift = (s.titleLabels.back()->getContentSize().width + 4 - s.title->getContentSize().width) / 2;
+		for (auto l : s.titleLabels)
+			l->setPositionX(l->getPositionX() + shift);
+		s.title->setContentSize(Size(s.title->getContentSize().width + shift * 2, s.title->getContentSize().height));
+	}
+
 	// ---------------------------------------------------------------- status & aksi ----
 	// Nilai awal selector: ikut nilai fitur yang sedang aktif kalau ada.
 	int initialIndex(const Sel &s)
 	{
+		if (s.group == GAI && s.mode != 0)
+			return 0;
 		for (size_t i = 0; i < s.items.size(); ++i)
-			if (isValueActive(s.group, s.items[i].second))
+			if (isValueActive(s.group, s.mode, s.items[i].second))
 				return (int)i;
 		return 0;
 	}
 
 	// Apakah nilai v pada grup ini sedang aktif. Coins tidak punya status aktif (hanya menambah).
-	bool isValueActive(Group g, int v)
+	bool isValueActive(Group g, int mode, int v)
 	{
+		if (mode != 0)
+		{
+			if (g == GHp)
+				return HudLayer::s_teamHpChoice == v;
+			if (g == GCD)
+				return HudLayer::s_teamNoCD[v];
+			if (g == GAI)
+			{
+				auto list = HudLayer::modHeroes(mode == 2);
+				return v < (int)list.size() && !list[v]->_modAiOff;
+			}
+			return false;
+		}
 		switch (g)
 		{
 		case GCoin:
@@ -723,11 +818,13 @@ private:
 		return false;
 	}
 
-	bool isActive(const Sel &s) { return isValueActive(s.group, s.value()); }
+	bool isActive(const Sel &s) { return isValueActive(s.group, s.mode, s.value()); }
 
 	// Apakah fitur grup ini sedang menyala (nilai apa pun).
 	bool isGroupOn(const Sel &s)
 	{
+		if (s.mode != 0) // AI Team/Enemy: panah hanya memilih karakter
+			return s.group == GHp && HudLayer::s_teamHpChoice != 0;
 		switch (s.group)
 		{
 		case GAI:
@@ -757,7 +854,10 @@ private:
 			HudLayer::applyAIDelay(s.value());
 			break;
 		case GHp:
-			HudLayer::applyHp(s.value());
+			if (s.mode != 0)
+				HudLayer::applyTeamHp(s.value());
+			else
+				HudLayer::applyHp(s.value());
 			break;
 		default:
 			break;
@@ -768,6 +868,29 @@ private:
 	void onToggle(const Sel &s)
 	{
 		const bool active = isActive(s);
+		if (s.mode != 0)
+		{
+			switch (s.group)
+			{
+			case GCoin:
+				HudLayer::addTeamCoins((uint32_t)s.value());
+				break;
+			case GAI:
+			{
+				auto list = HudLayer::modHeroes(s.mode == 2);
+				if (s.value() < (int)list.size())
+					list[s.value()]->_modAiOff = active;
+				break;
+			}
+			case GHp:
+				HudLayer::applyTeamHp(active ? 0 : s.value());
+				break;
+			case GCD:
+				HudLayer::applyTeamNoCD(s.value(), !active);
+				break;
+			}
+			return;
+		}
 		switch (s.group)
 		{
 		case GCoin:
