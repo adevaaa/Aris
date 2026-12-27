@@ -1442,6 +1442,11 @@ void HudLayer::pauseButtonClick(Ref *sender)
 
 void HudLayer::gearButtonClick(Ref *sender)
 {
+	// AI Mode 0: toko gear lewat avatar juga dikunci
+	auto player = getGameLayer()->currentPlayer;
+	if (s_aiDelay == 0 && player && !player->_isControlled)
+		return;
+
 	if (!_isAllButtonLocked)
 	{
 		getGameLayer()->onGear();

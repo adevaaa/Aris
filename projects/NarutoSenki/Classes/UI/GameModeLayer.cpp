@@ -8,6 +8,48 @@ extern bool enableCustomSelect;
 
 extern const GameData kDefaultGameData;
 
+// Pilihan Gear (true = gear aktif). static: tetap tersimpan selama aplikasi hidup,
+// jadi tidak reset saat layar mode dibuka lagi.
+static bool s_gearEnabled = true;
+static bool s_guardEnabled = true; // Guardian (Juubi), default aktif seperti perilaku sebelumnya
+
+// Gaya teks sama dengan SelectLayer.lua: font njNaruto, putih, outline hitam (8 arah).
+static const char *kGearFont = "Fonts/njNaruto.ttf";
+static const float kGearSize = 30.0f;
+static const ccColor3B kGearOn = ccc3(255, 255, 255);
+static const ccColor3B kGearOff = ccc3(128, 128, 128);
+
+// Tombol toggle bergaya SelectLayer.lua: teks putih (aktif) / abu-abu (nonaktif), outline hitam 8 arah.
+// `front` = label depan, dipakai untuk mengganti warna saat ditekan.
+static MenuItemSprite *createToggleItem(const char *text, bool enabled, Ref *target, SEL_MenuHandler selector,
+										const Vec2 &pos, CCLabelTTF *&front)
+{
+	auto probe = CCLabelTTF::create(text, kGearFont, kGearSize);
+	const Size sz(probe->getContentSize().width + 4, probe->getContentSize().height + 4);
+
+	auto hit = Sprite::create(); // area sentuh kosong seukuran teks
+	hit->setContentSize(sz);
+	auto item = MenuItemSprite::create(hit, nullptr, nullptr, target, selector);
+	item->setAnchorPoint(Vec2(0, 0));
+	item->setPosition(pos);
+
+	static const int kOff[8][2] = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}, {1, 1}, {-1, 1}, {1, -1}, {-1, -1}};
+	for (auto &o : kOff)
+	{
+		auto stroke = CCLabelTTF::create(text, kGearFont, kGearSize);
+		stroke->setColor(ccc3(0, 0, 0));
+		stroke->setAnchorPoint(Vec2(0.5f, 0.5f));
+		stroke->setPosition(Vec2(sz.width / 2 + o[0], sz.height / 2 + o[1]));
+		item->addChild(stroke);
+	}
+	front = CCLabelTTF::create(text, kGearFont, kGearSize);
+	front->setAnchorPoint(Vec2(0.5f, 0.5f));
+	front->setPosition(Vec2(sz.width / 2, sz.height / 2));
+	front->setColor(enabled ? kGearOn : kGearOff);
+	item->addChild(front);
+	return item;
+}
+
 // const GameModeData &GameModeData::from(const char *path)
 // {
 //     GameModeData data = {}
@@ -96,6 +138,20 @@ bool GameModeLayer::init()
 	menuLabel->setPosition(Vec2(10, 2));
 	addChild(menuLabel, 5);
 
+	// tombol "Gear" dan "Gard" (kiri bawah, di atas label mode): putih = aktif, abu-abu = nonaktif
+	{
+		const float toggleY = 38;
+		auto gearItem = createToggleItem("Gear", s_gearEnabled, this, menu_selector(GameModeLayer::toggleGear),
+										 Vec2(40, toggleY), gearLabel);
+		auto guardItem = createToggleItem("Gard", s_guardEnabled, this, menu_selector(GameModeLayer::toggleGuardian),
+										  Vec2(gearItem->getPositionX() + gearItem->getContentSize().width + 25, toggleY), guardLabel);
+
+		Menu *toggle_menu = Menu::create(gearItem, guardItem, nullptr);
+		toggle_menu->setAnchorPoint(Vec2(0, 0));
+		toggle_menu->setPosition(Vec2(0, 0));
+		addChild(toggle_menu, 6);
+	}
+
 	// init return button
 	auto return_img = MenuItemSprite::create(Sprite::create("UI/return_btn.png"), nullptr, nullptr, this, menu_selector(GameModeLayer::backToMenu));
 	Menu *return_btn = Menu::create(return_img, nullptr);
@@ -104,6 +160,20 @@ bool GameModeLayer::init()
 	addChild(return_btn, 5);
 
 	return Layer::init();
+}
+
+void GameModeLayer::toggleGear(Ref *sender)
+{
+	s_gearEnabled = !s_gearEnabled;
+	if (gearLabel)
+		gearLabel->setColor(s_gearEnabled ? kGearOn : kGearOff);
+}
+
+void GameModeLayer::toggleGuardian(Ref *sender)
+{
+	s_guardEnabled = !s_guardEnabled;
+	if (guardLabel)
+		guardLabel->setColor(s_guardEnabled ? kGearOn : kGearOff);
 }
 
 void GameModeLayer::backToMenu(Ref *sender)
@@ -213,6 +283,9 @@ void GameModeLayer::selectMode(GameMode mode)
 		auto handler = getGameModeHandler();
 		handler->setOldCheats(Cheats);
 		handler->init();
+		// Pilihan tombol Gear dan Gard menimpa nilai bawaan mode
+		handler->setEnableGear(s_gearEnabled);
+		handler->setEnableGuardian(s_guardEnabled);
 	}
 }
 

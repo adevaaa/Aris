@@ -44,7 +44,7 @@ void HPBar::loseHP(float percent)
 							 : TowerEnum::KonohaCenter;
 		if (_delegate->getName() == gardTower)
 		{
-			if (not getGameLayer()->_hasSpawnedGuardian && percent <= 0.8)
+			if (getGameLayer()->_enableGuardian && not getGameLayer()->_hasSpawnedGuardian && percent <= 0.8)
 			{
 				getGameLayer()->initGard();
 			}

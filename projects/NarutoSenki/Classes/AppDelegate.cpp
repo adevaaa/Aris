@@ -4,6 +4,7 @@
 #include "script_support/CCScriptSupport.h"
 
 #include "Systems/Initializer.hpp"
+#include "Systems/GameOverConfig.hpp"
 
 #if (CC_TARGET_PLATFORM == CC_PLATFORM_MAC)
 #include <CoreFoundation/CoreFoundation.h>
@@ -169,6 +170,7 @@ bool AppDelegate::applicationDidFinishLaunching()
 	// pDirector->setAnimationInterval(1.0 / 60);
 
 	Internal::initAllSystems();
+	GameOverConfig::install(); // tabel Lua `GameOver`, harus sebelum main.lua
 
 	// 3. execute main lua script
 #if (CC_TARGET_PLATFORM == CC_PLATFORM_ANDROID)

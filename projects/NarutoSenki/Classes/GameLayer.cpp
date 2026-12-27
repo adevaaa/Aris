@@ -35,6 +35,7 @@ GameLayer::GameLayer()
 	controlChar = nullptr;
 
 	_enableGear = true;
+	_enableGuardian = true;
 	_isOugis2Game = false;
 	_isHardCoreGame = false;
 	_isRandomChar = false;
@@ -66,6 +67,7 @@ bool GameLayer::init()
 	_gLayer = this;
 	const auto &gd = getGameModeHandler()->gd;
 	_enableGear = gd.enableGear;
+	_enableGuardian = gd.enableGuardian;
 	_isHardCoreGame = gd.isHardCore;
 	_isRandomChar = gd.isRandomChar;
 	is4V4Mode = gd.use4v4SpawnLayout;
@@ -134,9 +136,8 @@ void GameLayer::initTileMap()
 
 void GameLayer::initGard()
 {
-	setRand();
-	int index = random(2);
-	auto guardianName = index == 0 ? GuardianEnum::Roshi : GuardianEnum::Han;
+	// Hanya ada satu Guardian: Juubi
+	auto guardianName = GuardianEnum::Juubi;
 	auto guardianGroup = playerGroup == Group::Konoha ? Group::Akatsuki : Group::Konoha;
 	auto guardian = Provider::create(guardianName, Role::Com, guardianGroup);
 
@@ -772,10 +773,8 @@ void GameLayer::onLeft()
 
 	if (_isHardCoreGame)
 	{
-		removeSprites(kGuardian_Han);
-		removeSprites(kGuardian_Roshi);
-		KTools::prepareFileOGG(GuardianEnum::Han, true);
-		KTools::prepareFileOGG(GuardianEnum::Roshi, true);
+		removeSprites(kGuardian_Juubi);
+		KTools::prepareFileOGG(GuardianEnum::Juubi, true);
 	}
 
 	KTools::prepareFileOGG("Effect", true);

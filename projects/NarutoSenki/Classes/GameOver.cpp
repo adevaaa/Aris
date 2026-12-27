@@ -3,6 +3,7 @@
 #include "Core/Hero.hpp"
 #include "GameMode/GameModeImpl.h"
 #include "Systems/AiCompat.hpp"
+#include "Systems/GameOverConfig.hpp"
 
 GameOver::GameOver()
 {
@@ -50,9 +51,15 @@ bool GameOver::init(RenderTexture *snapshoot)
 	result_title->setPosition(Vec2(2, winSize.height - result_title->getContentSize().height - 2));
 	addChild(result_title, 3);
 
-	result_bg = Sprite::createWithSpriteFrameName("gameover_bg.png");
+	GameOverConfig cfg;
+	const string bgFile = cfg.str("background", "file");
+	result_bg = nullptr;
+	if (!bgFile.empty() && FileUtils::sharedFileUtils()->isFileExist(bgFile))
+		result_bg = Sprite::create(bgFile.c_str());
+	if (!result_bg)
+		result_bg = Sprite::createWithSpriteFrameName("gameover_bg.png");
 	result_bg->setScale(0.5f);
-	result_bg->setPosition(Vec2(winSize.width / 2, winSize.height / 2 - 6));
+	result_bg->setPosition(Vec2(winSize.width / 2, winSize.height / 2 - 6) + cfg.offset("background"));
 	addChild(result_bg, 4);
 
 	auto su = ScaleTo::create(0.2f, 1.0);
@@ -72,47 +79,69 @@ void GameOver::listResult()
 		SimpleAudioEngine::sharedEngine()->playEffect("Audio/Menu/battle_over.ogg");
 
 	auto currPlayer = getGameLayer()->currentPlayer;
-	// #Assets: <Nama>_half boleh dialias / digeser / diskala
+	GameOverConfig cfg;
+	const string unitName = currPlayer->getName();
+	const Size bgSize = result_bg->getContentSize();
+	const float bgLeft = result_bg->getPositionX() - bgSize.width / 2;
+	const float bgRight = result_bg->getPositionX() + bgSize.width / 2;
+	const float bgBottom = result_bg->getPositionY() - bgSize.height / 2;
+
+	auto listKonoha = Sprite::createWithSpriteFrameName("list_bg.png");
+	auto listAkatsuki = Sprite::createWithSpriteFrameName("list_bg.png");
+	const float listW = listKonoha->getContentSize().width;
+	const Vec2 konoha = Vec2(bgLeft + 2, bgBottom) + cfg.offset("konoha");
+	const Vec2 akatsuki = Vec2(bgRight - listW - 2, bgBottom) + cfg.offset("akatsuki");
+	listKonoha->setAnchorPoint(Vec2(0, 0));
+	listKonoha->setPosition(konoha + Vec2(0, 58));
+	addChild(listKonoha, 5);
+	listAkatsuki->setAnchorPoint(Vec2(0, 0));
+	listAkatsuki->setPosition(akatsuki + Vec2(0, 58));
+	addChild(listAkatsuki, 5);
+
+	// Half: GameOver.lua > #Assets <Nama>_half > atlas
 	Vec2 halfOffset = Vec2(0, 0);
-	auto half = AiCompat::createAssetSprite(format("{}_half", currPlayer->getName()), &halfOffset);
-	if (!half)
-		half = Sprite::createWithSpriteFrameName(format("{}_half.png", currPlayer->getName()).c_str());
-
-	if (currPlayer->formName() == HeroEnum::Konan ||
-		currPlayer->formName() == HeroEnum::Karin ||
-		currPlayer->formName() == HeroEnum::Suigetsu ||
-		currPlayer->formName() == HeroEnum::Hidan ||
-		currPlayer->formName() == HeroEnum::Tobirama ||
-		currPlayer->formName() == HeroEnum::Tsunade ||
-		currPlayer->formName() == HeroEnum::Kankuro ||
-		currPlayer->formName() == HeroEnum::SageJiraiya ||
-		currPlayer->formName() == HeroEnum::Minato ||
-		currPlayer->formName() == HeroEnum::Tobi ||
-		currPlayer->formName() == HeroEnum::Lee ||
-		currPlayer->formName() == HeroEnum::RockLee ||
-		currPlayer->formName() == HeroEnum::Hinata ||
-		currPlayer->formName() == HeroEnum::Asuma ||
-		currPlayer->formName() == HeroEnum::Chiyo ||
-		currPlayer->formName() == HeroEnum::Kisame)
+	Sprite *half = nullptr;
+	// file[unit] > path (hero sumber, lalu unit sendiri)
+	string halfFile = cfg.str("file", unitName);
+	const string pathTpl = cfg.rootStr("path");
+	auto fileUtils = FileUtils::sharedFileUtils();
+	auto fill = [&pathTpl](const string &name) {
+		string out = pathTpl;
+		const auto at = out.find("{}");
+		if (at != string::npos)
+			out.replace(at, 2, name);
+		return out;
+	};
+	if (halfFile.empty() || !fileUtils->isFileExist(halfFile))
 	{
-		half->setFlipX(true);
+		const string source = cfg.str("half", unitName);
+		halfFile = fill(source.empty() ? unitName : source);
+		if (halfFile.empty() || !fileUtils->isFileExist(halfFile))
+			halfFile = fill(unitName);
 	}
-
-	half->setAnchorPoint(Vec2(0, 0));
-	half->setPosition(Vec2(winSize.width / 2 + result_bg->getContentSize().width / 2 - half->getContentSize().width + halfOffset.x, result_bg->getPositionY() - result_bg->getContentSize().height / 2 + 9 + halfOffset.y));
-	addChild(half, 5);
-
-	auto list_bg = Sprite::createWithSpriteFrameName("list_bg.png");
-	list_bg->setAnchorPoint(Vec2(0, 0));
-	list_bg->setPosition(Vec2(winSize.width / 2 - result_bg->getContentSize().width / 2 + 2, result_bg->getPositionY() - result_bg->getContentSize().height / 2 + 26));
-	addChild(list_bg, 5);
+	if (!halfFile.empty() && fileUtils->isFileExist(halfFile))
+		half = Sprite::create(halfFile.c_str());
+	if (!half)
+		half = AiCompat::createAssetSprite(format("{}_half", unitName), &halfOffset);
+	if (!half)
+		half = Sprite::createWithSpriteFrameName(format("{}_half.png", unitName).c_str());
+	if (half)
+	{
+		half->setFlipX(cfg.inList("flipX", unitName, false));
+		const float scale = half->getScale() *
+							cfg.num("scale", unitName.c_str(), cfg.rootNum("defaultScale", 1));
+		half->setScale(scale);
+		half->setAnchorPoint(Vec2(0, 0));
+		half->setPosition(Vec2(result_bg->getPositionX() - half->getContentSize().width * scale / 2, bgBottom + 5) + halfOffset + cfg.offset("halfPos"));
+		addChild(half, 5);
+	}
 
 	int _hour = getGameLayer()->_minute / 60;
 	int _minute = getGameLayer()->_minute % 60;
 
 	auto timeBG = Sprite::createWithSpriteFrameName("time_bg.png");
 	timeBG->setAnchorPoint(Vec2(0, 0));
-	timeBG->setPosition(Vec2(winSize.width / 2 + result_bg->getContentSize().width / 2 - 11 - timeBG->getContentSize().width, result_bg->getPositionY() - result_bg->getContentSize().height / 2 + 46));
+	timeBG->setPosition(Vec2(bgLeft + 2 + (listW - timeBG->getContentSize().width) / 2, bgBottom + 5) + cfg.offset("time"));
 	addChild(timeBG, 6);
 
 	auto tempTime = format("{:02d}:{:02d}:{:02d}", _hour, _minute, getGameLayer()->_second);
@@ -125,14 +154,6 @@ void GameOver::listResult()
 	uint32_t _totalSecond = getGameLayer()->_minute * 60 + getGameLayer()->_second;
 	float resultScore = 0;
 	uint32_t killDead = currPlayer->getKillNum() - currPlayer->_deadNum;
-
-	// Verify that the game time is valid
-	if (_totalSecond != getGameLayer()->getTotalTime())
-	{
-		SimpleAudioEngine::sharedEngine()->stopBackgroundMusic(true);
-		Director::sharedDirector()->end();
-		return;
-	}
 
 	if (getGameLayer()->_isHardCoreGame)
 	{
@@ -149,14 +170,8 @@ void GameOver::listResult()
 			resultScore = ((killDead - ((_totalSecond / 60.0f - 10) * 4)) / 40) * 100;
 	}
 
-	if (_totalSecond < 1 * 60 + 5 && _isWin)
-	{
-		SimpleAudioEngine::sharedEngine()->stopBackgroundMusic(true);
-		Director::sharedDirector()->end();
-		return;
-	}
-
-	int i = 0;
+	int konohaIndex = 0;
+	int akatsukiIndex = 0;
 	uint32_t konohaKill = 0;
 	uint32_t akatsukiKill = 0;
 
@@ -186,9 +201,16 @@ void GameOver::listResult()
 		}
 
 		// #Assets: <Nama>_small (ikon kecil hasil) boleh dialias / diskala; offset dilewati karena posisinya dihitung per baris
-		auto avator_small = AiCompat::createAssetSprite(format("{}_small", hero->getName()));
+		Sprite *avator_small = nullptr;
+		const string smallFile = cfg.str("smallFile", hero->getName());
+		if (!smallFile.empty() && FileUtils::sharedFileUtils()->isFileExist(smallFile))
+			avator_small = Sprite::create(smallFile.c_str());
+		if (!avator_small)
+			avator_small = AiCompat::createAssetSprite(format("{}_small", hero->getName()));
 		if (!avator_small)
 			avator_small = Sprite::createWithSpriteFrameName(format("{}_small.png", hero->getName()).c_str());
+		if (!avator_small)
+			avator_small = Sprite::create(); // gambar tidak ada: kosong, jangan crash
 		avator_small->setAnchorPoint(Vec2(0, 0));
 
 		uint32_t realKillNum = hero->getKillNum();
@@ -211,22 +233,18 @@ void GameOver::listResult()
 		auto flogNum = CCLabelBMFont::create(to_cstr(hero->_flogNum), Fonts::Default);
 		flogNum->setScale(0.3f);
 
-		float posX = winSize.width / 2 - result_bg->getContentSize().width / 2 + 2;
+		const bool isKonoha = hero->isKonohaGroup();
+		int &index = isKonoha ? konohaIndex : akatsukiIndex;
+		const Vec2 origin = isKonoha ? konoha : akatsuki;
+		const float posX = origin.x;
+		const float posY = origin.y + cfg.num("row", "top", 162) - index * cfg.num("row", "gap", 25);
+		index++;
 
-		if (hero->isKonohaGroup())
-		{
-			avator_small->setPosition(Vec2(posX, result_bg->getPositionY() - result_bg->getContentSize().height / 2 + 152 - (i * 25)));
-			killNum->setPosition(Vec2(posX + 44, avator_small->getPositionY() + avator_small->getContentSize().height / 2));
-			deadNum->setPosition(Vec2(posX + 68, avator_small->getPositionY() + avator_small->getContentSize().height / 2));
-			flogNum->setPosition(Vec2(posX + 94, avator_small->getPositionY() + avator_small->getContentSize().height / 2));
-		}
-		else
-		{
-			avator_small->setPosition(Vec2(posX, result_bg->getPositionY() - result_bg->getContentSize().height / 2 + 76 - ((i - 3) * 25)));
-			killNum->setPosition(Vec2(posX + 44, avator_small->getPositionY() + avator_small->getContentSize().height / 2));
-			deadNum->setPosition(Vec2(posX + 68, avator_small->getPositionY() + avator_small->getContentSize().height / 2));
-			flogNum->setPosition(Vec2(posX + 94, avator_small->getPositionY() + avator_small->getContentSize().height / 2));
-		}
+		const float textY = posY + avator_small->getContentSize().height / 2;
+		avator_small->setPosition(Vec2(posX + cfg.num("row", "avatar", 0), posY));
+		killNum->setPosition(Vec2(posX + cfg.num("row", "kill", 44), textY));
+		deadNum->setPosition(Vec2(posX + cfg.num("row", "dead", 68), textY));
+		flogNum->setPosition(Vec2(posX + cfg.num("row", "flog", 94), textY));
 
 		if (hero->getGearArray().size() > 0)
 		{
@@ -234,7 +252,7 @@ void GameOver::listResult()
 			for (auto gear : hero->getGearArray())
 			{
 				auto gearIcon = Sprite::createWithSpriteFrameName(format("gear_{:02d}.png", (int)gear).c_str());
-				gearIcon->setPosition(Vec2(flogNum->getPositionX() + 22 + j * 19, flogNum->getPositionY() - 1));
+				gearIcon->setPosition(Vec2(flogNum->getPositionX() + cfg.num("row", "gear", 22) + j * cfg.num("row", "gearGap", 19), flogNum->getPositionY() - 1));
 				gearIcon->setScale(0.5f);
 				addChild(gearIcon, 7);
 				j++;
@@ -245,8 +263,6 @@ void GameOver::listResult()
 		addChild(killNum, 7);
 		addChild(deadNum, 7);
 		addChild(flogNum, 7);
-
-		i++;
 	}
 
 	if (_totalSecond > 900 && getGameLayer()->_isSurrender)
@@ -265,29 +281,15 @@ void GameOver::listResult()
 
 	if (Cheats < kMaxCheats)
 	{
-		// Verify that the game total kills is valid
-		if ((akatsukiKill + konohaKill) != getGameLayer()->getTotalKills())
-		{
-			SimpleAudioEngine::sharedEngine()->stopBackgroundMusic(true);
-			Director::sharedDirector()->end();
-			return;
-		}
-
 		uint32_t realKillNum = currPlayer->getKillNum();
 
-		string tempReward = getGameLayer()->_isHardCoreGame ? "FDDD\24" : "ONNN\24";
-		KTools::decode(tempReward);
-
 		uint32_t coins = KTools::readCoinFromSQL();
-		uint32_t rewardNum;
-		if (_isWin)
-			rewardNum = realKillNum * 75 + to_int(tempReward.c_str());
-		else
-			rewardNum = realKillNum * 50;
+		const uint32_t rewardNum = realKillNum * (uint32_t)cfg.num("reward", _isWin ? "win" : "lose", _isWin ? 75 : 50);
+		const uint32_t bonusNum = _isWin ? realKillNum * (uint32_t)cfg.num("reward", "bonus", 25) : 0;
 
 		auto coinBG = Sprite::createWithSpriteFrameName("coin_bg.png");
 		coinBG->setAnchorPoint(Vec2(0, 0));
-		coinBG->setPosition(Vec2(winSize.width / 2 + result_bg->getContentSize().width / 2 - coinBG->getContentSize().width - 11, result_bg->getPositionY() - result_bg->getContentSize().height / 2 + 12));
+		coinBG->setPosition(Vec2(bgRight - 2 - listW + (listW - coinBG->getContentSize().width) / 2, bgBottom + 5) + cfg.offset("coin"));
 		addChild(coinBG, 6);
 
 		auto adExtra = Sprite::createWithSpriteFrameName("adExtra.png");
@@ -295,24 +297,12 @@ void GameOver::listResult()
 		adExtra->setPosition(Vec2(coinBG->getPositionX() + 70, coinBG->getPositionY() + 22));
 		addChild(adExtra, 7);
 
-		const char *extraCoin;
-		uint32_t tempCoin;
-		if (_isWin)
-		{
-			string tempEtra = "idd4";
-			KTools::decode(tempEtra);
-			tempCoin = rewardNum + coins + to_int(tempEtra.c_str());
-			extraCoin = "+500";
-		}
-		else
-		{
-			tempCoin = rewardNum + coins;
-			extraCoin = "+0";
-		}
+		const uint32_t tempCoin = coins + rewardNum + bonusNum;
+		const string extraCoin = format("+{}", bonusNum);
 
 		KTools::saveToSQLite("GameRecord", "coin", std::to_string(tempCoin).c_str(), false);
 
-		auto extraLabel = CCLabelBMFont::create(extraCoin, Fonts::Yellow);
+		auto extraLabel = CCLabelBMFont::create(extraCoin.c_str(), Fonts::Yellow);
 		extraLabel->setScale(0.5f);
 		extraLabel->setAnchorPoint(Vec2(0.5f, 0));
 		extraLabel->setPosition(Vec2(coinBG->getPositionX() + 68, coinBG->getPositionY() + 3));
@@ -355,11 +345,14 @@ void GameOver::listResult()
 		imgSrc = "result_Defeat.png";
 	}
 
+	string recordStr;
 	if (imgSrc)
 	{
 		auto recordSprite = Sprite::createWithSpriteFrameName(imgSrc);
 		recordSprite->setAnchorPoint(Vec2(0, 0));
-		recordSprite->setPosition(Vec2(winSize.width / 2 + result_bg->getContentSize().width / 2 - recordSprite->getContentSize().width - 12, result_bg->getPositionY() - result_bg->getContentSize().height / 2 + 88));
+		const float rankScale = cfg.num("rank", "scale", 0.8f);
+		recordSprite->setScale(rankScale);
+		recordSprite->setPosition(Vec2(result_bg->getPositionX() - recordSprite->getContentSize().width * rankScale / 2, bgBottom + 5) + cfg.offset("rank"));
 		addChild(recordSprite, 7);
 
 		if (_isWin && getGameLayer()->_isHardCoreGame)
@@ -382,19 +375,13 @@ void GameOver::listResult()
 		}
 		if (Cheats < kMaxCheats)
 		{
-			resultChar = currPlayer->getName().c_str();
-			if (currPlayer->formName() == HeroEnum::SageNaruto)
-				resultChar = HeroEnum::Naruto;
-			else if (currPlayer->formName() == HeroEnum::RikudoNaruto)
-				resultChar = HeroEnum::Naruto;
-			else if (currPlayer->formName() == HeroEnum::SageJiraiya)
-				resultChar = HeroEnum::Jiraiya;
-			else if (currPlayer->formName() == HeroEnum::ImmortalSasuke)
-				resultChar = HeroEnum::Sasuke;
-			else if (currPlayer->formName() == HeroEnum::RockLee)
-				resultChar = HeroEnum::Lee;
-			else if (currPlayer->formName() == HeroEnum::Nagato)
-				resultChar = HeroEnum::Pain;
+			// nama catatan hanya dari GameOver.lua; tidak terdaftar = nama sendiri
+			recordStr = cfg.str("record", currPlayer->getName());
+			if (recordStr.empty())
+				recordStr = cfg.str("record", currPlayer->formName());
+			if (recordStr.empty())
+				recordStr = currPlayer->getName();
+			resultChar = recordStr.c_str();
 
 			if (_isWin)
 			{
@@ -469,18 +456,24 @@ void GameOver::listResult()
 					}
 				}
 			}
+			else
+			{
+				// Kalah: hitung jumlah kalah di column2
+				const int loseNum = to_int(KTools::readSQLite("CharRecord", "name", resultChar, "column2").c_str()) + 1;
+				KTools::saveSQLite("CharRecord", "name", resultChar, "column2", std::to_string(loseNum), false);
+			}
 		}
 	}
 
 	// auto version = CCLabelBMFont::create(Cheats < kMaxCheats ? GAMEOVER_VER : GAMEOVER_VER, Fonts::Default);
 	auto version = CCLabelBMFont::create(GAMEOVER_VER, Fonts::Default);
-	version->setPosition(Vec2(winSize.width / 2 + 94, result_bg->getPositionY() - result_bg->getContentSize().height / 2 + 6));
+	version->setPosition(Vec2(bgLeft + 16, bgBottom + 6) + cfg.offset("version"));
 	version->setScale(0.3f);
 	addChild(version, 5);
 
 	MenuItem *btm_btn = MenuItemSprite::create(Sprite::createWithSpriteFrameName("close_btn1.png"), Sprite::createWithSpriteFrameName("close_btn2.png"), nullptr, this, menu_selector(GameOver::onBackToMenu));
 	Menu *overMenu = Menu::create(btm_btn, nullptr);
-	overMenu->setPosition(Vec2(winSize.width / 2 + result_bg->getContentSize().width / 2 - 12, winSize.height / 2 + result_bg->getContentSize().height / 2 - 18));
+	overMenu->setPosition(Vec2(winSize.width / 2 + result_bg->getContentSize().width / 2 - 12, winSize.height / 2 + result_bg->getContentSize().height / 2 - 18) + cfg.offset("close"));
 	addChild(overMenu, 7);
 
 	getGameLayer()->_isSurrender = false;

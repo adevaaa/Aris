@@ -138,6 +138,7 @@ public:
 	bool _isSurrender;
 
 	bool _enableGear;
+	bool _enableGuardian;
 	bool _isOugis2Game;
 	bool _isHardCoreGame;
 	bool _isRandomChar;

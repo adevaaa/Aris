@@ -47,7 +47,7 @@
 #include "Shinobi/Bunshin/RikudoNarutoClone.hpp"
 
 // Guardian
-// Han, Roshi
+// Juubi
 #include "Guardian/Guardian.hpp"
 
 // Jutsu
@@ -258,7 +258,7 @@ public:
 		is("Tobi") 							ptr = new Tobi();
 		is("Tobirama") 						ptr = new Tobirama();
 		is("Tsunade") 						ptr = new Tsunade();
-		is_or("Roshi", "Han")				ptr = new Guardian();
+		is("Juubi")							ptr = new Guardian();
 		else if (isLuaSummonUnit)			ptr = new LuaSummon();
 		else								ptr = new DefaultAI();
 

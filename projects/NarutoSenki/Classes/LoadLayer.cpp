@@ -103,10 +103,8 @@ void LoadLayer::preloadIMG()
 
 	if (_isHardCoreMode)
 	{
-		addSprites(kGuardian_Han);
-		addSprites(kGuardian_Roshi);
-		KTools::prepareFileOGG(GuardianEnum::Han);
-		KTools::prepareFileOGG(GuardianEnum::Roshi);
+		addSprites(kGuardian_Juubi);
+		KTools::prepareFileOGG(GuardianEnum::Juubi);
 	}
 	addSprites(kFlog_Kotetsu);
 	addSprites(kFlog_FemalePain);

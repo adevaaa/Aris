@@ -97,6 +97,13 @@ bool ActionButton::ccTouchBegan(Touch *touch, Event *event)
 	{
 		return false;
 	}
+	// AI Mode 0: tombol serang, skill, item, dan gear tidak bisa ditekan.
+	// Kecuali saat mengendalikan hero lain (mis. jurus Ino), karena AI tidak jalan.
+	auto player = getGameLayer()->currentPlayer;
+	if (HudLayer::s_aiDelay == 0 && player && !player->_isControlled)
+	{
+		return false;
+	}
 	click();
 
 	return true;
