@@ -152,12 +152,7 @@ public:
 
 	// ---- Mod Menu: AI / Coins / HP / Cooldown untuk tim ----
 	static vector<Hero *> modHeroes(bool enemy); // tanpa pemain, urutan sesuai pertandingan
-	static int s_teamHpChoice;
-	static bool s_teamHpLock;
-	static bool s_teamNoCD[9];
-	static void addTeamCoins(uint32_t amount);
-	static void applyTeamHp(int choice);
-	static void applyTeamNoCD(int idx, bool on);
+	static void applyHeroHp(Hero *hero, int choice); // 0 = normal, -1 = GodMode, >0 = nilai HP
 	void updateTeamNoCD();
 
 	void onModeMenuClick(Ref *sender);

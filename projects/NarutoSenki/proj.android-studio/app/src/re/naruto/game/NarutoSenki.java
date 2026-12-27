@@ -11,6 +11,7 @@ import android.os.Bundle;
 import android.os.Environment;
 import android.provider.Settings;
 import android.view.KeyEvent;
+import android.view.View;
 import android.view.WindowManager;
 
 import java.io.File;
@@ -28,9 +29,34 @@ public class NarutoSenki extends Cocos2dxActivity{
 
 	protected void onCreate(Bundle savedInstanceState){
 		super.onCreate(savedInstanceState);
+		// Android 9+: gambar sampai ke area kamera (notch / punch-hole)
+		if (Build.VERSION.SDK_INT >= 28) {
+			WindowManager.LayoutParams lp = getWindow().getAttributes();
+			lp.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
+			getWindow().setAttributes(lp);
+		}
+		// dipasang sejak awal supaya ukuran layar game sudah penuh saat pertama dibuat
+		hideSystemBars();
 		getWindow().setFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON, WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
 		readyAtLaunch = isDataReady();
 		requestStorageAccess();
+	}
+
+	// Sembunyikan status bar dan tombol navigasi (swipe dari tepi untuk memunculkan sementara)
+	private void hideSystemBars() {
+		getWindow().getDecorView().setSystemUiVisibility(
+				View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+				| View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+				| View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+				| View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+				| View.SYSTEM_UI_FLAG_FULLSCREEN
+				| View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);
+	}
+
+	@Override
+	public void onWindowFocusChanged(boolean hasFocus) {
+		super.onWindowFocusChanged(hasFocus);
+		if (hasFocus) hideSystemBars(); // pasang lagi setelah dialog / pindah aplikasi
 	}
 
 	@Override

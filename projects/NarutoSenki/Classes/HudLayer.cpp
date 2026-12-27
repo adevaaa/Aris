@@ -165,9 +165,6 @@ uint32_t HudLayer::s_hpOldMax = 0;
 bool HudLayer::s_hpLock = true;
 int HudLayer::s_hpChoice = 0;
 bool HudLayer::s_noCD[9] = {false};
-int HudLayer::s_teamHpChoice = 0;
-bool HudLayer::s_teamHpLock = true;
-bool HudLayer::s_teamNoCD[9] = {false};
 
 bool HudLayer::init()
 {
@@ -179,9 +176,6 @@ bool HudLayer::init()
 	s_hpOldMax = 0;
 	s_hpChoice = 0;
 	for (auto &b : s_noCD)
-		b = false;
-	s_teamHpChoice = 0;
-	for (auto &b : s_teamNoCD)
 		b = false;
 
 	texUI = TextureCache::sharedTextureCache()->addImage("UI.png");
@@ -2000,79 +1994,63 @@ vector<Hero *> HudLayer::modHeroes(bool enemy)
 	return list;
 }
 
-void HudLayer::addTeamCoins(uint32_t amount)
+void HudLayer::applyHeroHp(Hero *hero, int choice)
 {
-	for (auto hero : modHeroes(false))
-		hero->addCoin(amount);
-}
-
-void HudLayer::applyTeamHp(int choice)
-{
-	s_teamHpChoice = choice;
-	s_teamHpLock = choice < 0 || modMenuConfig().hpLock;
-	for (auto hero : modHeroes(false))
+	hero->_modHpChoice = choice;
+	hero->_modHpPreset = 0;
+	if (hero->_modHpOldMax != 0)
 	{
-		hero->_modHpPreset = 0;
-		if (hero->_modHpOldMax != 0)
-		{
-			hero->setMaxHPValue(hero->_modHpOldMax, false);
-			hero->setHPValue(MIN(hero->getHP(), hero->_modHpOldMax));
-			hero->_modHpOldMax = 0;
-		}
-		if (hero->getState() == State::DEAD)
-			continue; // yang sedang mati hanya dikembalikan ke normal
-		if (choice < 0) // GodMode
-			hero->_modHpPreset = hero->getHP() > 0 ? hero->getHP() : 1;
-		else if (choice > 0)
-		{
-			hero->_modHpOldMax = hero->getMaxHP();
-			hero->_modHpPreset = (uint32_t)choice;
-			hero->setMaxHPValue((uint32_t)choice, false);
-			hero->setHPValue((uint32_t)choice);
-		}
+		hero->setMaxHPValue(hero->_modHpOldMax, false);
+		hero->setHPValue(MIN(hero->getHP(), hero->_modHpOldMax));
+		hero->_modHpOldMax = 0;
 	}
-}
-
-void HudLayer::applyTeamNoCD(int idx, bool on)
-{
-	if (idx >= 0 && idx < 9)
-		s_teamNoCD[idx] = on;
+	if (choice == 0)
+		return;
+	if (choice < 0) // GodMode: kunci HP sekarang (penuh bila sedang mati)
+	{
+		hero->_modHpLock = true;
+		hero->_modHpPreset = hero->getState() == State::DEAD || hero->getHP() == 0 ? hero->getMaxHP() : hero->getHP();
+		return;
+	}
+	hero->_modHpOldMax = hero->getMaxHP();
+	hero->_modHpLock = modMenuConfig().hpLock;
+	hero->_modHpPreset = (uint32_t)choice;
+	hero->setMaxHPValue((uint32_t)choice, false);
+	if (hero->getState() != State::DEAD)
+		hero->setHPValue((uint32_t)choice);
 }
 
 // Dipanggil tiap tik: buka lagi skill / item rekan yang dibuat tanpa cooldown.
 void HudLayer::updateTeamNoCD()
 {
-	bool any = false;
-	for (bool b : s_teamNoCD)
-		any = any || b;
-	if (!any)
-		return;
-
 	for (auto hero : modHeroes(false))
 	{
-		if (s_teamNoCD[0])
+		const uint32_t mask = hero->_modNoCD;
+		if (mask == 0)
+			continue;
+		if (mask & (1 << 0))
 			hero->_isCanSkill1 = true;
-		if (s_teamNoCD[1])
+		if (mask & (1 << 1))
 			hero->_isCanSkill2 = true;
-		if (s_teamNoCD[2])
+		if (mask & (1 << 2))
 			hero->_isCanSkill3 = true;
-		if (s_teamNoCD[3])
+		if (mask & (1 << 3))
 		{
 			hero->_isCanOugis1 = true;
 			hero->setCKR(45000);
 		}
-		if (s_teamNoCD[4])
+		if (mask & (1 << 4))
 		{
 			hero->_isCanOugis2 = true;
 			hero->setCKR2(50000);
 		}
-		if (s_teamNoCD[5])
+		if (mask & (1 << 5))
 			hero->_isCanItem1 = true;
 		// Item2-4 = gear ke-1 s/d ke-3 yang dimiliki rekan itu
 		int slot = 0;
 		for (auto gear : hero->getGearArray())
 		{
-			if (slot < 3 && s_teamNoCD[6 + slot])
+			if (slot < 3 && (mask & (1 << (6 + slot))))
 			{
 				if (gear == GearType::Gear00)
 					hero->_isCanGear00 = true;

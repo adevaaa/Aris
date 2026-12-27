@@ -628,8 +628,10 @@ public:
 	// Mod Menu per karakter; otomatis kembali normal tiap pertandingan baru
 	bool _modAiOff = false;		   // AI Team / AI Enemy dimatikan
 	uint32_t _modHpPreset = 0;	   // HP Team: nilai HP yang dikunci
-	uint32_t _modHpOldMax = 0;	   // HP Team: max HP asli
-	bool isModTeammate();		   // rekan satu tim pemain (bukan pemain sendiri)
+	uint32_t _modHpOldMax = 0;	   // max HP asli
+	int _modHpChoice = 0;		   // 0 = normal, -1 = GodMode, >0 = nilai HP
+	bool _modHpLock = true;
+	uint32_t _modNoCD = 0;		   // bit 0-8 = Skill1-5, Item1-4 tanpa cooldown
 	uint32_t skillCDValue(uint32_t cd, int skillIdx);
 	void setHPValue(uint32_t var, bool isUpdateHpBar = true) {
 		setHP(applyHpLock(var));

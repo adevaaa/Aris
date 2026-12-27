@@ -25,9 +25,9 @@ struct ModMenuConfig
 	std::string optionFont = "Fonts/ReggaeOne.ttf";
 	float panelScale = 0.60f, headerSize = 13.0f, optionSize = 10.0f, closeSize = 26.0f;
 	ccColor3B headerColor = ccc3(255, 160, 50), onColor = ccc3(255, 255, 255), offColor = ccc3(128, 128, 128);
-	std::string titleCoins = "Coins", titleAI = "AI Player", titleHp = "HP", titleCD = "Cooldown";
-	std::string titleAITeam = "AI Team", titleAIEnemy = "AI Enemy";
-	std::string titleCoinsTeam = "Coins Team", titleHpTeam = "HP Team", titleCDTeam = "Cooldown Team";
+	std::string titleCoins = "Coins", titleAI = "AI", titleHp = "HP", titleCD = "Cooldown";
+	std::string titleAITeam = "AI", titleAIEnemy = "AI Mode";
+	std::string titlePlayer = "Player", titleTeam = "Team", titleEnemy = "Enemy";
 	std::vector<std::pair<std::string, int>> coins = {{" 1k ", 1000}, {" 2k ", 2000}, {" 3k ", 3000}, {" 4k ", 4000}, {" 5k ", 5000}};
 	std::vector<int> aiDelays = {0, 3, 5, 10, 15, 20};
 	std::vector<int> hpValues = {10000, 50000, 100000, -1}; // -1 = GodMode
@@ -108,9 +108,9 @@ inline ModMenuConfig loadModMenuConfig()
 		readStr("titleAI", c.titleAI);
 		readStr("titleAITeam", c.titleAITeam);
 		readStr("titleAIEnemy", c.titleAIEnemy);
-		readStr("titleCoinsTeam", c.titleCoinsTeam);
-		readStr("titleHpTeam", c.titleHpTeam);
-		readStr("titleCDTeam", c.titleCDTeam);
+		readStr("titlePlayer", c.titlePlayer);
+		readStr("titleTeam", c.titleTeam);
+		readStr("titleEnemy", c.titleEnemy);
 		readStr("titleHp", c.titleHp);
 		lua_getfield(L, t, "hpLock");
 		if (lua_isboolean(L, -1))
@@ -325,17 +325,11 @@ private:
 
 // Popup "Mode Menu": ModeMenu_bg.png (scale 0.60) berisi empat fitur, masing-masing satu baris:
 //
-//     Judul      [<]   nilai   [>]
-//
-//  - Coins    : tap nilai -> coin pemain DITAMBAH sebesar nilai (teks berkedip putih sebentar, lalu kembali abu-abu).
-//  - AI Mode  : tap nilai -> aktif/nonaktif (putih = aktif, abu-abu = nonaktif).
-//  - HP       : tap nilai -> HP pemain jadi sebesar nilai (putih = aktif), tap lagi -> normal.
-//               hpLock di ModMenu.lua: true = HP tidak berkurang.
-//  - Cooldown : tap nilai -> tombol skill/item yang dipilih jadi tanpa cooldown (putih = aktif).
-//  - Judul    : tap untuk ganti mode: pemain -> Team (AI juga -> Enemy) -> pemain.
-//               AI Team / Enemy: panah pilih karakter, tap = hidup (putih) / mati (abu-abu).
-//               Mode yang tidak punya karakter (mis. Team di 1v1) dilewati.
-//  - Panah    : ganti nilai (loop). Kalau fitur sedang aktif, nilai baru langsung dipakai.
+//  Atas: [<] Player / Team / Enemy [>]  (halaman tanpa karakter dilewati, mis. Team di 1v1)
+//  - Player : baris Coins, AI, HP, Cooldown untuk pemain.
+//  - Team   : kolom Coins, AI, HP, Cooldown; tiap kolom memilih Team1.. lalu nilainya.
+//  - Enemy  : kolom AI Mode (Yes/No) dan HP (GodMode) untuk Enemy1..
+//  Putih = aktif, abu-abu = nonaktif. Yes/No selalu putih.
 // Header-only supaya tidak perlu mengubah file build.
 class ModeMenuLayer : public Layer
 {
@@ -348,20 +342,18 @@ public:
 		GCD
 	};
 
-	// Satu baris selector:  [left_btn]  teks nilai  [right_btn]
-	struct Sel
+	enum Page
 	{
-		Group group;
-		int mode = 0; // 0 = pemain, 1 = Team, 2 = Enemy (hanya AI)
-		Node *title = nullptr;
-		CCRect titleRect;
-		vector<CCLabelTTF *> titleLabels;
-		vector<pair<string, int>> baseItems; // pilihan mode pemain
-		vector<pair<string, int>> items; // coin: nilai preset, ai: detik, godmode: 0 = Tidak / 1 = Ya, cd: indeks tombol (0-8)
-		int idx = 0;
-		vector<CCLabelTTF *> labels;		  // 8 bayangan hitam + 1 teks utama (yang terakhir)
-		CCRect leftRect, rightRect, textRect; // area sentuh (koordinat layer)
-		int value() const { return items[idx].second; }
+		PPlayer = 0,
+		PTeam,
+		PEnemy
+	};
+
+	// Area sentuh + aksinya; dibuat ulang setiap isi menu digambar
+	struct Hit
+	{
+		CCRect rect;
+		std::function<void()> fn;
 	};
 
 	static ModeMenuLayer *create(HudLayer *hud)
@@ -384,8 +376,12 @@ public:
 
 		buildPanel();
 		buildCloseButton();
-		buildRows();
-		refresh();
+		_content = Node::create();
+		addChild(_content, 1);
+		for (auto &page : _val)
+			for (auto &v : page)
+				v = -1; // -1 = ikut nilai yang sedang aktif
+		rebuild();
 		return true;
 	}
 
@@ -420,41 +416,13 @@ public:
 			return;
 		}
 
-		for (size_t i = 0; i < _sels.size(); ++i)
+		for (auto &hit : _hits)
 		{
-			auto &sel = _sels[i];
-			if (sel.titleRect.containsPoint(p))
+			if (hit.rect.containsPoint(p))
 			{
 				playSelectSound();
-				nextMode(sel);
-				refresh();
-				return;
-			}
-			const int n = (int)sel.items.size();
-
-			int step = 0;
-			if (sel.rightRect.containsPoint(p))
-				step = 1;
-			else if (sel.leftRect.containsPoint(p))
-				step = n - 1; // mundur satu, loop
-
-			if (step)
-			{
-				playSelectSound();
-				sel.idx = (sel.idx + step) % n;
-				setSelText(sel);
-				onChangeValue(sel);
-				refresh();
-				return;
-			}
-
-			if (sel.textRect.containsPoint(p))
-			{
-				playSelectSound();
-				onToggle(sel);
-				refresh();
-				if (sel.group == GCoin)
-					flash(i); // Coins bukan toggle: tampilkan "tertekan" sebentar saja
+				auto fn = hit.fn; // _hits dibangun ulang di dalam aksi
+				fn();
 				return;
 			}
 		}
@@ -492,8 +460,12 @@ private:
 	HudLayer *_hud = nullptr;
 	CCRect _panelRect;
 	CCRect _closeRect;
-	vector<Sel> _sels;
-	vector<string> _titles; // judul dasar tiap baris
+	Node *_content = nullptr;
+	vector<Hit> _hits;
+	int _page = PPlayer;
+	int _val[3][4];				  // indeks nilai per halaman & grup
+	int _target[3][4] = {{0}};	  // karakter yang dipilih per halaman & grup
+	int _flash = -1;			  // grup Coins yang sedang berkedip
 	bool _closing = false;
 
 	void playSelectSound()
@@ -569,110 +541,280 @@ private:
 		_closeRect = CCRect(cp.x - kCloseSize / 2 - kClosePad, cp.y - kCloseSize / 2 - kClosePad, kCloseSize + kClosePad * 2, kCloseSize + kClosePad * 2);
 	}
 
-	void buildRows()
+	// ---------------------------------------------------------------- isi menu ----
+	vector<pair<string, int>> valueItems(int page, Group g)
 	{
-		struct Row
+		const auto &cfg = modMenuConfig();
+		vector<pair<string, int>> items;
+		switch (g)
 		{
-			const char *title;
-			Group group;
-			vector<pair<string, int>> items;
-		};
-		const vector<pair<string, int>> kCoinHp(modMenuConfig().coins.begin(), modMenuConfig().coins.end());
-		vector<pair<string, int>> kAI;
-		for (int v : modMenuConfig().aiDelays)
-			kAI.push_back({std::to_string(v) + "s", v});
-		// spasi di kiri-kanan supaya huruf tepi tidak terpotong
-		const std::string titleCoinsTitle = " " + modMenuConfig().titleCoins + " ";
-		const std::string titleAITitle = " " + modMenuConfig().titleAI + " ";
-		const std::string titleHpTitle = " " + modMenuConfig().titleHp + " ";
-		const std::string titleCDTitle = " " + modMenuConfig().titleCD + " ";
-		vector<pair<string, int>> kHp;
-		for (int v : modMenuConfig().hpValues)
-			if (v != 0)
-				kHp.push_back({v < 0 ? std::string(" GodMode ") : " " + modMenuNumber(v) + " ", v});
-		if (kHp.empty())
-			kHp.push_back({" 100k ", 100000});
-		const vector<Row> rows = {
-			{titleCoinsTitle.c_str(), GCoin, kCoinHp},
-			{titleAITitle.c_str(), GAI, kAI},
-			{titleHpTitle.c_str(), GHp, kHp},
-			{titleCDTitle.c_str(), GCD, {{"Skill1", 0}, {"Skill2", 1}, {"Skill3", 2}, {"Skill4", 3}, {"Skill5", 4}, {"Item1", 5}, {"Item2", 6}, {"Item3", 7}, {"Item4", 8}}},
-		};
+		case GCoin:
+			items.assign(cfg.coins.begin(), cfg.coins.end());
+			break;
+		case GAI:
+			if (page != PPlayer)
+				items = {{"Yes", 1}, {"No", 0}};
+			else
+				for (int v : cfg.aiDelays)
+					items.push_back({std::to_string(v) + "s", v});
+			break;
+		case GHp:
+			if (page != PEnemy)
+				for (int v : cfg.hpValues)
+					if (v != 0)
+						items.push_back({v < 0 ? std::string(" GodMode ") : " " + modMenuNumber(v) + " ", v});
+			if (items.empty())
+				items.push_back({page == PEnemy ? " GodMode " : " 100k ", page == PEnemy ? -1 : 100000});
+			break;
+		case GCD:
+			items = {{"Skill1", 0}, {"Skill2", 1}, {"Skill3", 2}, {"Skill4", 3}, {"Skill5", 4}, {"Item1", 5}, {"Item2", 6}, {"Item3", 7}, {"Item4", 8}};
+			break;
+		}
+		return items;
+	}
 
-		// Font nilai: kalau file font tidak ada, pakai font cadangan.
+	// Karakter yang dipilih di kolom ini (halaman Team / Enemy).
+	Hero *targetHero(int page, Group g)
+	{
+		auto list = HudLayer::modHeroes(page == PEnemy);
+		if (list.empty())
+			return nullptr;
+		if (_target[page][g] >= (int)list.size())
+			_target[page][g] = 0;
+		return list[_target[page][g]];
+	}
+
+	bool isValueActive(int page, Group g, int v)
+	{
+		if (page == PPlayer)
+		{
+			switch (g)
+			{
+			case GCoin:
+				return false;
+			case GAI:
+				return HudLayer::s_aiDelay == v;
+			case GHp:
+				return HudLayer::s_hpChoice == v;
+			case GCD:
+				return HudLayer::s_noCD[v];
+			}
+			return false;
+		}
+		auto hero = targetHero(page, g);
+		if (!hero)
+			return false;
+		switch (g)
+		{
+		case GCoin:
+			return false;
+		case GAI:
+			return (v == 1) != hero->_modAiOff;
+		case GHp:
+			return hero->_modHpChoice == v;
+		case GCD:
+			return (hero->_modNoCD & (1 << v)) != 0;
+		}
+		return false;
+	}
+
+	int valueIndex(int page, Group g, const vector<pair<string, int>> &items)
+	{
+		int &idx = _val[page][g];
+		if (idx < 0 || idx >= (int)items.size())
+		{
+			idx = 0;
+			for (size_t i = 0; i < items.size(); ++i)
+				if (isValueActive(page, g, items[i].second))
+				{
+					idx = (int)i;
+					break;
+				}
+		}
+		return idx;
+	}
+
+	// Teks di tengah titik pos; diperkecil bila lebih lebar dari maxW.
+	CCRect addText(const string &text, const char *font, float size, const ccColor3B &color, const Vec2 &pos, float maxW)
+	{
+		CCLabelTTF *unused = nullptr;
+		auto node = makeText(text.c_str(), font, size, color, unused);
+		const Size sz = node->getContentSize();
+		const float scale = std::min(1.0f, maxW / sz.width);
+		node->setScale(scale);
+		node->setPosition(Vec2(pos.x - sz.width * scale / 2, pos.y - sz.height * scale / 2));
+		_content->addChild(node);
+		return CCRect(pos.x - maxW / 2, pos.y - sz.height / 2 - 3, maxW, sz.height + 6);
+	}
+
+	// [<] teks [>] dalam lebar w. step = -1 / +1; onTap boleh kosong.
+	void addSelector(const string &text, const ccColor3B &color, const Vec2 &pos, float w, bool arrows,
+					 const std::function<void(int)> &onStep, const std::function<void()> &onTap)
+	{
+		const float textW = arrows ? std::min(w * 0.56f, 64.0f) : w;
+		const auto rect = addText(text, kOptionFont, kOptionSize, color, pos, textW);
+		if (onTap)
+			_hits.push_back({rect, onTap});
+		if (!arrows)
+			return;
+		const float dx = textW / 2 + std::min(w * 0.11f, 14.0f);
+		const float h = std::min(kOptionSize + 3, w * 0.18f);
+		_hits.push_back({addArrow(modMenuConfig().leftButton.c_str(), "<", Vec2(pos.x - dx, pos.y), h), [onStep]() { onStep(-1); }});
+		_hits.push_back({addArrow(modMenuConfig().rightButton.c_str(), ">", Vec2(pos.x + dx, pos.y), h), [onStep]() { onStep(1); }});
+	}
+
+	void changePage(int step)
+	{
+		int page = _page;
+		do
+			page = (page + step + 3) % 3;
+		while (page != PPlayer && HudLayer::modHeroes(page == PEnemy).empty());
+		_page = page;
+		rebuild();
+	}
+
+	void addValueSelector(Group g, const Vec2 &pos, float w)
+	{
+		const int page = _page;
+		const auto items = valueItems(page, g);
+		const int n = (int)items.size();
+		const int idx = valueIndex(page, g, items);
+		const int value = items[idx].second;
+		const bool yesNo = g == GAI && page != PPlayer;
+		const bool lit = yesNo || _flash == g || isValueActive(page, g, value);
+
+		auto onStep = [this, page, g, n](int step) {
+			_val[page][g] = (_val[page][g] + step + n) % n;
+			const int v = valueItems(page, g)[_val[page][g]].second;
+			if (g == GAI && page != PPlayer)
+			{
+				if (auto hero = targetHero(page, g))
+					hero->_modAiOff = v == 0;
+			}
+			else if (g == GAI && HudLayer::s_aiDelay >= 0) // fitur menyala: nilai baru langsung dipakai
+				HudLayer::applyAIDelay(v);
+			else if (g == GHp && page == PPlayer && HudLayer::s_hpChoice != 0)
+				HudLayer::applyHp(v);
+			else if (g == GHp && page != PPlayer)
+			{
+				auto hero = targetHero(page, g);
+				if (hero && hero->_modHpChoice != 0)
+					HudLayer::applyHeroHp(hero, v);
+			}
+			rebuild();
+		};
+		auto onTap = [this, page, g, value, yesNo, onStep]() {
+			if (yesNo)
+			{
+				onStep(1); // Yes <-> No
+				return;
+			}
+			const bool active = isValueActive(page, g, value);
+			auto hero = page == PPlayer ? nullptr : targetHero(page, g);
+			switch (g)
+			{
+			case GCoin:
+				if (page == PPlayer)
+					HudLayer::addCoins((uint32_t)value);
+				else if (hero)
+					hero->addCoin((uint32_t)value);
+				flash(g);
+				return;
+			case GAI:
+				HudLayer::applyAIDelay(active ? -1 : value);
+				break;
+			case GHp:
+				if (page == PPlayer)
+					HudLayer::applyHp(active ? 0 : value);
+				else if (hero)
+					HudLayer::applyHeroHp(hero, active ? 0 : value);
+				break;
+			case GCD:
+				if (page == PPlayer)
+					HudLayer::applyNoCD(value, !active);
+				else if (hero)
+					hero->_modNoCD ^= (1 << value);
+				break;
+			}
+			rebuild();
+		};
+		const bool arrows = n > 1;
+		addSelector(items[idx].first, lit ? kOnColor() : kOffColor(), pos, w, arrows, onStep, onTap);
+	}
+
+	void rebuild()
+	{
+		_content->removeAllChildren();
+		_hits.clear();
+
+		// Font: kalau file font tidak ada, pakai font cadangan.
 		if (!FileUtils::sharedFileUtils()->isFileExist(kOptionFont))
 			kOptionFont = kFallbackFont;
 		if (!FileUtils::sharedFileUtils()->isFileExist(kHeaderFont))
 			kHeaderFont = kFallbackFont;
 
+		const auto &cfg = modMenuConfig();
 		const Size panel = _panelRect.size;
 		const float left = _panelRect.getMinX() + panel.width * kPaperLeft;
 		const float innerW = panel.width * (kPaperRight - kPaperLeft);
+		const float midX = left + innerW / 2;
+		auto rowY = [this, &panel](float frac) { return _panelRect.getMaxY() - panel.height * frac; };
 
-		// lebar kolom judul = judul terlebar
-		float headerW = 0;
-		for (auto &r : rows)
+		const string pageName = _page == PPlayer ? cfg.titlePlayer : _page == PTeam ? cfg.titleTeam : cfg.titleEnemy;
+		addSelector(pageName, kHeaderColor(), Vec2(midX, rowY(0.20f)), innerW * 0.6f, true,
+					[this](int step) { changePage(step); }, nullptr);
+
+		if (_page == PPlayer)
 		{
-			auto probe = CCLabelTTF::create(r.title, kHeaderFont, kHeaderSize);
-			headerW = std::max(headerW, probe->getContentSize().width + 4);
-			for (int mode = 0; mode < 3; ++mode)
+			const string titles[] = {cfg.titleCoins, cfg.titleAI, cfg.titleHp, cfg.titleCD};
+			const float titleW = innerW * 0.36f;
+			for (int i = 0; i < 4; ++i)
 			{
-				if (mode == 2 && r.group != GAI)
-					continue;
-				auto other = CCLabelTTF::create(titleText(r.group, mode, r.title).c_str(), kHeaderFont, kHeaderSize);
-				headerW = std::max(headerW, other->getContentSize().width + 4);
+				const float y = rowY(0.35f + 0.14f * i);
+				addText(" " + titles[i] + " ", kHeaderFont, kHeaderSize, kHeaderColor(), Vec2(left + titleW / 2, y), titleW);
+				addValueSelector((Group)i, Vec2(left + titleW + (innerW - titleW) / 2, y), innerW - titleW);
 			}
+			return;
 		}
 
-		// kolom kiri = judul (rata kiri), kolom kanan = selector (di tengah sisa lebar)
-		const float selW = innerW - headerW - kColumnGap;
-		const float selMidX = left + headerW + kColumnGap + selW / 2;
+		vector<pair<string, Group>> cols;
+		if (_page == PTeam)
+			cols = {{cfg.titleCoins, GCoin}, {cfg.titleAITeam, GAI}, {cfg.titleHp, GHp}, {cfg.titleCD, GCD}};
+		else
+			cols = {{cfg.titleAIEnemy, GAI}, {cfg.titleHp, GHp}};
 
-		const int n = (int)rows.size();
-		const float step = n > 1 ? panel.height * (kRowsBottom - kRowsTop) / (n - 1) : 0;
-		const float top = _panelRect.getMaxY() - panel.height * kRowsTop;
-
-		for (int i = 0; i < n; ++i)
+		const float colW = innerW / cols.size();
+		const int page = _page;
+		const int count = (int)HudLayer::modHeroes(page == PEnemy).size();
+		for (size_t i = 0; i < cols.size(); ++i)
 		{
-			const float y = top - step * i; // pusat vertikal baris
-
-			// judul
-			CCLabelTTF *unused = nullptr;
-			Sel sel;
-			sel.group = rows[i].group;
-			// judul dibuat dengan ukuran kolom penuh supaya seluruh kolom bisa ditekan
-			const string titleStr = titleText(rows[i].group, 0, rows[i].title);
-			auto title = makeText(titleStr.c_str(), kHeaderFont, kHeaderSize, kHeaderColor(), unused, &sel.titleLabels);
-			title->setPosition(Vec2(left, y - title->getContentSize().height / 2));
-			addChild(title, 1);
-			sel.title = title;
-			sel.titleRect = CCRect(left - 4, y - title->getContentSize().height / 2 - 6, headerW + 8, title->getContentSize().height + 12);
-			_titles.push_back(rows[i].title);
-			sel.baseItems = rows[i].items;
-			sel.items = rows[i].items;
-			sel.idx = initialIndex(sel);
-
-			// ukuran node nilai mengikuti teks terpanjang supaya selalu rata tengah
-			size_t longest = 0;
-			for (size_t k = 1; k < sel.items.size(); ++k)
-				if (sel.items[k].first.size() > sel.items[longest].first.size())
-					longest = k;
-
-			CCLabelTTF *mainLabel = nullptr;
-			const string widest = sel.group == GAI ? "Enemy4" : sel.items[longest].first;
-			auto node = makeText(widest.c_str(), kOptionFont, kOptionSize, kOffColor(), mainLabel, &sel.labels);
-			const Size sz = node->getContentSize();
-			node->setPosition(Vec2(selMidX - sz.width / 2, y - sz.height / 2));
-			addChild(node, 1);
-			setSelText(sel);
-			sel.textRect = CCRect(selMidX - sz.width / 2 - 4, y - sz.height / 2 - 4, sz.width + 8, sz.height + 8);
-
-			// tombol kiri / kanan (Img/left_btn.png & Img/right_btn.png), tinggi = tinggi teks nilai
-			const float arrowX = selW * kArrowSpread;
-			sel.leftRect = addArrow(modMenuConfig().leftButton.c_str(), "<", Vec2(selMidX - arrowX, y), sz.height);
-			sel.rightRect = addArrow(modMenuConfig().rightButton.c_str(), ">", Vec2(selMidX + arrowX, y), sz.height);
-			_sels.push_back(sel);
+			const Group g = cols[i].second;
+			const float x = left + colW * (i + 0.5f);
+			addText(" " + cols[i].first + " ", kHeaderFont, kHeaderSize, kHeaderColor(), Vec2(x, rowY(0.38f)), colW - 2);
+			if (!targetHero(page, g))
+				continue;
+			const string who = (page == PTeam ? cfg.titleTeam : cfg.titleEnemy) + std::to_string(_target[page][g] + 1);
+			addSelector(who, kOnColor(), Vec2(x, rowY(0.55f)), colW, count > 1, [this, page, g, count](int step) {
+				_target[page][g] = (_target[page][g] + step + count) % count;
+				_val[page][g] = -1;
+				rebuild(); },
+						nullptr);
+			addValueSelector(g, Vec2(x, rowY(0.72f)), colW);
 		}
+	}
+
+	// Teks Coins putih sebentar.
+	void flash(Group g)
+	{
+		_flash = g;
+		rebuild();
+		stopActionByTag(kFlashTag);
+		auto seq = Sequence::create(DelayTime::create(kFlashTime), CallFunc::create([this]() {
+										_flash = -1;
+										rebuild(); }),
+									nullptr);
+		seq->setTag(kFlashTag);
+		runAction(seq);
 	}
 
 	// Teks dengan outline hitam 8 arah. Node dikembalikan dengan contentSize = ukuran teks;
@@ -728,199 +870,8 @@ private:
 			node = label;
 		}
 		node->setPosition(pos);
-		addChild(node, 1);
+		_content->addChild(node);
 		const float pad = 6.0f; // area sentuh sedikit lebih besar dari gambarnya
 		return CCRect(pos.x - w / 2 - pad, pos.y - h / 2 - pad, w + pad * 2, h + pad * 2);
-	}
-
-	// ---------------------------------------------------------------- mode judul ----
-	// spasi di kiri-kanan supaya huruf tepi tidak terpotong
-	static string titleText(Group g, int mode, const char *base)
-	{
-		const auto &c = modMenuConfig();
-		if (g == GAI)
-			return " " + (mode == 0 ? c.titleAI : mode == 1 ? c.titleAITeam : c.titleAIEnemy) + " ";
-		if (mode == 0)
-			return base;
-		return " " + (g == GCoin ? c.titleCoinsTeam : g == GHp ? c.titleHpTeam : c.titleCDTeam) + " ";
-	}
-
-	void nextMode(Sel &s)
-	{
-		const size_t row = &s - &_sels[0];
-		const int count = s.group == GAI ? 3 : 2;
-		int mode = s.mode;
-		do
-			mode = (mode + 1) % count;
-		while (mode != 0 && HudLayer::modHeroes(mode == 2).empty());
-		s.mode = mode;
-
-		if (s.group == GAI && mode != 0)
-		{
-			s.items.clear();
-			const int n = (int)HudLayer::modHeroes(mode == 2).size();
-			for (int k = 0; k < n; ++k)
-				s.items.push_back({(mode == 2 ? "Enemy" : "Team") + std::to_string(k + 1), k});
-		}
-		else
-			s.items = s.baseItems;
-		s.idx = initialIndex(s);
-		setSelText(s);
-		const string t = titleText(s.group, mode, _titles[row].c_str());
-		for (auto l : s.titleLabels)
-			l->setString(t.c_str());
-		// teks tetap rata kiri walau panjangnya berubah
-		const float shift = (s.titleLabels.back()->getContentSize().width + 4 - s.title->getContentSize().width) / 2;
-		for (auto l : s.titleLabels)
-			l->setPositionX(l->getPositionX() + shift);
-		s.title->setContentSize(Size(s.title->getContentSize().width + shift * 2, s.title->getContentSize().height));
-	}
-
-	// ---------------------------------------------------------------- status & aksi ----
-	// Nilai awal selector: ikut nilai fitur yang sedang aktif kalau ada.
-	int initialIndex(const Sel &s)
-	{
-		if (s.group == GAI && s.mode != 0)
-			return 0;
-		for (size_t i = 0; i < s.items.size(); ++i)
-			if (isValueActive(s.group, s.mode, s.items[i].second))
-				return (int)i;
-		return 0;
-	}
-
-	// Apakah nilai v pada grup ini sedang aktif. Coins tidak punya status aktif (hanya menambah).
-	bool isValueActive(Group g, int mode, int v)
-	{
-		if (mode != 0)
-		{
-			if (g == GHp)
-				return HudLayer::s_teamHpChoice == v;
-			if (g == GCD)
-				return HudLayer::s_teamNoCD[v];
-			if (g == GAI)
-			{
-				auto list = HudLayer::modHeroes(mode == 2);
-				return v < (int)list.size() && !list[v]->_modAiOff;
-			}
-			return false;
-		}
-		switch (g)
-		{
-		case GCoin:
-			return false;
-		case GAI:
-			return HudLayer::s_aiDelay == v;
-		case GHp:
-			return HudLayer::s_hpChoice == v;
-		case GCD:
-			return HudLayer::s_noCD[v];
-		}
-		return false;
-	}
-
-	bool isActive(const Sel &s) { return isValueActive(s.group, s.mode, s.value()); }
-
-	// Apakah fitur grup ini sedang menyala (nilai apa pun).
-	bool isGroupOn(const Sel &s)
-	{
-		if (s.mode != 0) // AI Team/Enemy: panah hanya memilih karakter
-			return s.group == GHp && HudLayer::s_teamHpChoice != 0;
-		switch (s.group)
-		{
-		case GAI:
-			return HudLayer::s_aiDelay >= 0;
-		case GHp:
-			return HudLayer::s_hpChoice != 0;
-		default:
-			return false; // Coins: aksi sekali tekan; Cooldown: panah hanya memilih tombol
-		}
-	}
-
-	void setSelText(Sel &s)
-	{
-		for (auto l : s.labels)
-			l->setString(s.items[s.idx].first.c_str());
-	}
-
-	// Panah ditekan: kalau fitur sedang menyala, nilai baru langsung dipakai.
-	// HP menyala: nilai baru langsung dipakai.
-	void onChangeValue(const Sel &s)
-	{
-		if (!isGroupOn(s))
-			return;
-		switch (s.group)
-		{
-		case GAI:
-			HudLayer::applyAIDelay(s.value());
-			break;
-		case GHp:
-			if (s.mode != 0)
-				HudLayer::applyTeamHp(s.value());
-			else
-				HudLayer::applyHp(s.value());
-			break;
-		default:
-			break;
-		}
-	}
-
-	// Teks nilai ditekan.
-	void onToggle(const Sel &s)
-	{
-		const bool active = isActive(s);
-		if (s.mode != 0)
-		{
-			switch (s.group)
-			{
-			case GCoin:
-				HudLayer::addTeamCoins((uint32_t)s.value());
-				break;
-			case GAI:
-			{
-				auto list = HudLayer::modHeroes(s.mode == 2);
-				if (s.value() < (int)list.size())
-					list[s.value()]->_modAiOff = active;
-				break;
-			}
-			case GHp:
-				HudLayer::applyTeamHp(active ? 0 : s.value());
-				break;
-			case GCD:
-				HudLayer::applyTeamNoCD(s.value(), !active);
-				break;
-			}
-			return;
-		}
-		switch (s.group)
-		{
-		case GCoin:
-			HudLayer::addCoins((uint32_t)s.value()); // tambah, bukan set
-			break;
-		case GAI:
-			HudLayer::applyAIDelay(active ? -1 : s.value());
-			break;
-		case GHp:
-			HudLayer::applyHp(active ? 0 : s.value());
-			break;
-		case GCD:
-			HudLayer::applyNoCD(s.value(), !active);
-			break;
-		}
-	}
-
-	void refresh()
-	{
-		for (auto &s : _sels)
-			s.labels.back()->setColor(isActive(s) ? kOnColor() : kOffColor());
-	}
-
-	// Teks baris idx jadi putih sebentar, lalu kembali ke warna normal (dipakai Coins).
-	void flash(size_t idx)
-	{
-		_sels[idx].labels.back()->setColor(kOnColor());
-		stopActionByTag(kFlashTag);
-		auto seq = Sequence::create(DelayTime::create(kFlashTime), CallFunc::create([this]() { refresh(); }), nullptr);
-		seq->setTag(kFlashTag);
-		runAction(seq);
 	}
 };
