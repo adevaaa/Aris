@@ -1866,8 +1866,6 @@ void HudLayer::applyHp(int choice)
 			player->setHPValue(MIN(player->getHP(), s_hpOldMax));
 			s_hpOldMax = 0;
 		}
-		if (hero->getState() == State::DEAD)
-			continue; // yang sedang mati hanya dikembalikan ke normal
 		if (choice < 0) // GodMode: HP saat ini dikunci
 		{
 			s_hpLock = true;
@@ -2021,6 +2019,8 @@ void HudLayer::applyTeamHp(int choice)
 			hero->setHPValue(MIN(hero->getHP(), hero->_modHpOldMax));
 			hero->_modHpOldMax = 0;
 		}
+		if (hero->getState() == State::DEAD)
+			continue; // yang sedang mati hanya dikembalikan ke normal
 		if (choice < 0) // GodMode
 			hero->_modHpPreset = hero->getHP() > 0 ? hero->getHP() : 1;
 		else if (choice > 0)
