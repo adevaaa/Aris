@@ -2015,6 +2015,16 @@ void HudLayer::applyNoCD(int idx, bool on)
 				player->_isCanOugis1 = true;
 			else
 				player->_isCanOugis2 = true;
+
+			// Chakra langsung diisi penuh. Saat opsi dimatikan tetap penuh, lalu berkurang seperti biasa.
+			if (idx == 3)
+				player->setCKR(45000);
+			else
+				player->setCKR2(50000);
+			hud->setCKRLose(idx == 4);
+			// Bila tombol baru saja terbuka, bar chakranya dibuat setelah animasi: perbarui sekali lagi
+			hud->runAction(newSequence(DelayTime::create(0.6f),
+									   CallFunc::create(std::bind(&HudLayer::setCKRLose, hud, idx == 4))));
 			break;
 		default:
 			break;
