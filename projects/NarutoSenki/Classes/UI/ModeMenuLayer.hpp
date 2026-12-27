@@ -26,7 +26,9 @@ struct ModMenuConfig
 	float panelScale = 0.60f, headerSize = 13.0f, optionSize = 10.0f, closeSize = 26.0f;
 	ccColor3B headerColor = ccc3(255, 160, 50), onColor = ccc3(255, 255, 255), offColor = ccc3(128, 128, 128);
 	std::string titleCoins = "Coins", titleAI = "AI", titleHp = "HP", titleCD = "Cooldown";
-	std::string titleAITeam = "AI", titleAIEnemy = "AI Mode";
+	std::string titleAITeam = "AI Team", titleAIEnemy = "AI Enemy";
+	std::string titleCoinsTeam = "Coins Team", titleHpTeam = "HP Team", titleCDTeam = "CD Team";
+	std::string titleHpEnemy = "HP Enemy";
 	std::string titlePlayer = "Player", titleTeam = "Team", titleEnemy = "Enemy";
 	std::vector<std::pair<std::string, int>> coins = {{" 1k ", 1000}, {" 2k ", 2000}, {" 3k ", 3000}, {" 4k ", 4000}, {" 5k ", 5000}};
 	std::vector<int> aiDelays = {0, 3, 5, 10, 15, 20};
@@ -108,6 +110,10 @@ inline ModMenuConfig loadModMenuConfig()
 		readStr("titleAI", c.titleAI);
 		readStr("titleAITeam", c.titleAITeam);
 		readStr("titleAIEnemy", c.titleAIEnemy);
+		readStr("titleCoinsTeam", c.titleCoinsTeam);
+		readStr("titleHpTeam", c.titleHpTeam);
+		readStr("titleCDTeam", c.titleCDTeam);
+		readStr("titleHpEnemy", c.titleHpEnemy);
 		readStr("titlePlayer", c.titlePlayer);
 		readStr("titleTeam", c.titleTeam);
 		readStr("titleEnemy", c.titleEnemy);
@@ -434,8 +440,8 @@ public:
 private:
 	// ---------------------------------------------------------------- tampilan ----
 	// Area "kertas" pada ModeMenu_bg.png (pecahan dari ukuran panel; ubah di sini kalau gambarnya diganti).
-	static constexpr float kPaperLeft = 0.16f;	 // batas kiri isi (menghindari hiasan ombak di kiri-bawah)
-	static constexpr float kPaperRight = 0.86f;	 // batas kanan isi
+	static constexpr float kPaperLeft = 0.105f;	 // batas kiri isi (menghindari hiasan ombak di kiri-bawah)
+	static constexpr float kPaperRight = 0.855f;	 // batas kanan isi
 	// Pusat baris pertama / terakhir, dari tepi atas panel. Dipilih supaya keempat baris
 	// berjarak sama dan tidak menempel ke garis emas atas/bawah kertas.
 	static constexpr float kRowsTop = 0.225f;
@@ -777,29 +783,36 @@ private:
 			return;
 		}
 
-		vector<pair<string, Group>> cols;
-		if (_page == PTeam)
-			cols = {{cfg.titleCoins, GCoin}, {cfg.titleAITeam, GAI}, {cfg.titleHp, GHp}, {cfg.titleCD, GCD}};
-		else
-			cols = {{cfg.titleAIEnemy, GAI}, {cfg.titleHp, GHp}};
-
-		const float colW = innerW / cols.size();
+		// Halaman Team / Enemy: satu pilihan karakter di atas, lalu label di kiri dan nilai di kanan.
 		const int page = _page;
 		const int count = (int)HudLayer::modHeroes(page == PEnemy).size();
-		for (size_t i = 0; i < cols.size(); ++i)
-		{
-			const Group g = cols[i].second;
-			const float x = left + colW * (i + 0.5f);
-			addText(" " + cols[i].first + " ", kHeaderFont, kHeaderSize, kHeaderColor(), Vec2(x, rowY(0.38f)), colW - 2);
-			if (!targetHero(page, g))
-				continue;
-			const string who = (page == PTeam ? cfg.titleTeam : cfg.titleEnemy) + std::to_string(_target[page][g] + 1);
-			addSelector(who, kOnColor(), Vec2(x, rowY(0.55f)), colW, count > 1, [this, page, g, count](int step) {
-				_target[page][g] = (_target[page][g] + step + count) % count;
+		if (!targetHero(page, GCoin))
+			return;
+
+		const string side = page == PTeam ? cfg.titleTeam : cfg.titleEnemy;
+		const int current = _target[page][GCoin];
+		addSelector(side + std::to_string(current + 1), kOnColor(), Vec2(midX, rowY(0.32f)), innerW * 0.6f, count > 1, [this, page, count](int step) {
+			const int next = (_target[page][GCoin] + step + count) % count;
+			for (int g = 0; g < 4; ++g)
+			{
+				_target[page][g] = next; // semua baris mengatur karakter yang sama
 				_val[page][g] = -1;
-				rebuild(); },
-						nullptr);
-			addValueSelector(g, Vec2(x, rowY(0.72f)), colW);
+			}
+			rebuild(); },
+					nullptr);
+
+		vector<pair<string, Group>> rows;
+		if (page == PTeam)
+			rows = {{cfg.titleCoinsTeam, GCoin}, {cfg.titleAITeam, GAI}, {cfg.titleHpTeam, GHp}, {cfg.titleCDTeam, GCD}};
+		else
+			rows = {{cfg.titleAIEnemy, GAI}, {cfg.titleHpEnemy, GHp}};
+
+		const float titleW = innerW * 0.36f;
+		for (size_t i = 0; i < rows.size(); ++i)
+		{
+			const float y = rowY(0.44f + 0.105f * i);
+			addText(" " + rows[i].first + " ", kHeaderFont, kHeaderSize, kHeaderColor(), Vec2(left + titleW / 2, y), titleW);
+			addValueSelector(rows[i].second, Vec2(left + titleW + (innerW - titleW) / 2, y), innerW - titleW);
 		}
 	}
 

@@ -456,6 +456,7 @@ public:
 			setHPValue(getMaxHP(), false);
 			setHPbar();
 			_state = State::HURT;
+			CCNotificationCenter::sharedNotificationCenter()->postNotification("updateMap", this); // tampilkan lagi ikon map
 
 			if (getLV() < 4)
 			{

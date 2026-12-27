@@ -1328,33 +1328,51 @@ static string rpfName(const RpfConfig &c, const string &unit)
 	return name;
 }
 
-static Sprite *createReportName(const string &unit)
+// teks + glow 3 lapis (1 + 8 + 12 salinan) supaya tepinya memudar, bukan seperti stroke
+static Sprite *createGlowText(const string &text, float scale)
 {
 	const RpfConfig &c = rpfConfig();
-	const string text = " " + rpfName(c, unit) + " ";
 
 	auto label = CCLabelTTF::create(text.c_str(), c.font.c_str(), c.size);
 	label->setColor(c.color);
 
-	if (c.glow && c.intensity > 0)
+	if (c.glow && c.blur > 0 && c.intensity > 0)
 	{
-		// glow: salinan teks tipis di 8 arah, di belakang teks utama
-		static const float kDirs[8][2] = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}, {0.7f, 0.7f}, {-0.7f, 0.7f}, {0.7f, -0.7f}, {-0.7f, -0.7f}};
-		const float radius = c.blur * 0.4f;
 		const auto size = label->getContentSize();
-		for (const auto &d : kDirs)
+		const int rings[3] = {1, 8, 12};
+		const float radius[3] = {0.0f, c.blur * 0.5f, c.blur};
+		const float intensity = std::min(c.intensity, 0.999f);
+		const float perCopy = 1.0f - powf(1.0f - intensity, 1.0f / 21);
+		auto src = CCLabelTTF::create(text.c_str(), c.font.c_str(), c.size);
+
+		for (int r = 0; r < 3; ++r)
 		{
-			auto glow = CCLabelTTF::create(text.c_str(), c.font.c_str(), c.size);
-			glow->setColor(c.glowColor);
-			glow->setOpacity((GLubyte)(std::min(c.intensity, 1.0f) * 110));
-			glow->setPosition(Vec2(size.width / 2 + d[0] * radius, size.height / 2 + d[1] * radius));
-			label->addChild(glow, -1);
+			for (int k = 0; k < rings[r]; ++k)
+			{
+				const float angle = 6.2831853f * k / rings[r];
+				auto copy = Sprite::createWithTexture(src->getTexture());
+				copy->setColor(c.glowColor);
+				copy->setOpacity((GLubyte)(perCopy * 255.0f + 0.5f));
+				copy->setPosition(Vec2(size.width / 2 + cosf(angle) * radius[r], size.height / 2 + sinf(angle) * radius[r]));
+				label->addChild(copy, -1);
+			}
 		}
 	}
 
-	auto scale = c.scale.find(unit);
-	label->setScale(scale != c.scale.end() ? scale->second : c.defaultScale);
+	label->setScale(scale);
 	return label;
+}
+
+static float reportScale(const string &unit)
+{
+	const RpfConfig &c = rpfConfig();
+	auto scale = c.scale.find(unit);
+	return scale != c.scale.end() ? scale->second : c.defaultScale;
+}
+
+static Sprite *createReportName(const string &unit)
+{
+	return createGlowText(" " + rpfName(rpfConfig(), unit) + " ", reportScale(unit));
 }
 
 Sprite *HudLayer::createReport(const string &slayer, const string &dead, float &length)
@@ -1371,24 +1389,16 @@ Sprite *HudLayer::createReport(const string &slayer, const string &dead, float &
 	slain_pf->setAnchorPoint(Vec2(0, 0.5f));
 	reportSprite->addChild(slain_pf);
 
-	Sprite *slain;
-	if (dead != kRoleTower)
-	{
-		slain = Sprite::createWithSpriteFrameName("slain.png");
-		reportSprite->addChild(slain);
-	}
-	else
-	{
-		slain = Sprite::createWithSpriteFrameName("destroy.png");
-		reportSprite->addChild(slain);
-	}
+	// pengganti slain.png / destroy.png: teks dengan gaya dan skala yang sama dengan nama pembunuh
+	Sprite *slain = createGlowText(dead != kRoleTower ? "has slain" : "has destroyed", reportScale(slayer));
+	reportSprite->addChild(slain);
 	slain->setAnchorPoint(Vec2(0, 0.5f));
 	slain->setPosition(Vec2(slain_pf->getPositionX() + slain_pf->getContentSize().width * slain_pf->getScaleX(), 0));
 
 	Sprite *death_pf = dead != kRoleTower ? createReportName(dead)
 										: Sprite::createWithSpriteFrameName(format("{}_rpf.png", dead).c_str());
 	death_pf->setAnchorPoint(Vec2(0, 0.5f));
-	death_pf->setPosition(Vec2(slain->getPositionX() + slain->getContentSize().width, 0));
+	death_pf->setPosition(Vec2(slain->getPositionX() + slain->getContentSize().width * slain->getScaleX(), 0));
 	reportSprite->addChild(death_pf);
 	Sprite *death_p;
 	if (dead != kRoleTower)
@@ -1401,11 +1411,11 @@ Sprite *HudLayer::createReport(const string &slayer, const string &dead, float &
 
 	if (dead != kRoleTower)
 	{
-		length = slain_p->getContentSize().width + slain_pf->getContentSize().width * slain_pf->getScaleX() + slain->getContentSize().width + death_pf->getContentSize().width * death_pf->getScaleX() + death_p->getContentSize().width;
+		length = slain_p->getContentSize().width + slain_pf->getContentSize().width * slain_pf->getScaleX() + slain->getContentSize().width * slain->getScaleX() + death_pf->getContentSize().width * death_pf->getScaleX() + death_p->getContentSize().width;
 	}
 	else
 	{
-		length = slain_p->getContentSize().width + slain_pf->getContentSize().width * slain_pf->getScaleX() + slain->getContentSize().width + death_pf->getContentSize().width * death_pf->getScaleX();
+		length = slain_p->getContentSize().width + slain_pf->getContentSize().width * slain_pf->getScaleX() + slain->getContentSize().width * slain->getScaleX() + death_pf->getContentSize().width * death_pf->getScaleX();
 	}
 
 	return reportSprite;
