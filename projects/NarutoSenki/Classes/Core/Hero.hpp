@@ -604,6 +604,20 @@ public:
 	/** Perform default AI logic (Hero::perform) */
 	virtual void setAI(float dt)
 	{
+		// AI Enemy / AI Team dimatikan dari menu Pause: diam di tempat.
+		// Karakter pemain beserta clone/summon-nya dan guardian tidak terpengaruh.
+		auto me = getGameLayer()->currentPlayer;
+		if (me && this != me && _master != me && !isGuardian())
+		{
+			const bool aiOn = getGroup() == me->getGroup() ? getGameLayer()->_isTeamAiOn : getGameLayer()->_isEnemyAiOn;
+			if (!aiOn)
+			{
+				if (_state == State::WALK)
+					idle();
+				return;
+			}
+		}
+
 		// Skill yang dikunci oleh #Clone / #Buff disembunyikan dari AI selama tik ini. Tanpa ini AI terus memilih
 		// skill terkunci (attack() menolaknya) dan tidak pernah sampai ke serangan biasa.
 		bool aiLocked[6];
