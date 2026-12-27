@@ -723,12 +723,22 @@ protected:
 	void tryBuyGear(GearType gear1, GearType gear2, GearType gear3) {
 		if (getCoin() >= 500 && getGearArray().size() < 3 && !_isControlled && getGameLayer()->_enableGear)
 		{
-			if (getGearArray().size() == 0)
-				setGear(gear1);
-			else if (getGearArray().size() == 1)
-				setGear(gear2);
-			else if (getGearArray().size() == 2)
-				setGear(gear3);
+			// Beli gear pertama di daftar yang belum dimiliki (mis. sudah dibeli manual)
+			for (auto gear : {gear1, gear2, gear3})
+			{
+				if (gear == GearType::None)
+					continue;
+
+				bool owned = false;
+				for (auto g : getGearArray())
+					owned = owned || g == gear;
+
+				if (!owned)
+				{
+					setGear(gear); // koin belum cukup: dicoba lagi nanti
+					return;
+				}
+			}
 		}
 	}
 	void tryUseGear6() {

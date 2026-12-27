@@ -1738,6 +1738,7 @@ void CharacterBase::setItem(ABType type)
 		if (_isAI)
 		{
 			getGameLayer()->getHudLayer()->offCoin(to_cstr(50));
+			getGameLayer()->getHudLayer()->item1Button->beganAnimation();
 		}
 	}
 	else
@@ -1838,6 +1839,10 @@ bool CharacterBase::setGear(GearType type)
 			break;
 		}
 
+		// Perbarui ikon gear & tombol item (juga saat dibeli oleh AI Mode)
+		if (isPlayer())
+			getGameLayer()->getHudLayer()->updateGears();
+
 		return true;
 	}
 	else
@@ -1862,6 +1867,8 @@ void CharacterBase::useGear(GearType type)
 				_isCanGear00 = false;
 				scheduleOnce(schedule_selector(CharacterBase::enableGear00), 15.0f);
 				applyGearSpeed();
+				if (isPlayer() && _isAI)
+					getGameLayer()->getHudLayer()->getItem3Button()->beganAnimation();
 				SummonSystem::shareGear(this, type);
 			}
 		}
@@ -1869,12 +1876,16 @@ void CharacterBase::useGear(GearType type)
 	else if (type == GearType::Gear03)
 	{
 		_isCanGear03 = false;
+		if (isPlayer() && _isAI)
+			getGameLayer()->getHudLayer()->getItem4Button()->beganAnimation();
 		setMon("Traps");
 		scheduleOnce(schedule_selector(CharacterBase::enableGear03), 15.0f);
 	}
 	else if (type == GearType::Gear06)
 	{
 		_isCanGear06 = false;
+		if (isPlayer() && _isAI)
+			getGameLayer()->getHudLayer()->getItem2Button()->beganAnimation();
 		scheduleOnce(schedule_selector(CharacterBase::enableGear06), 15.0f);
 
 		applyGearSubstitution();
@@ -4332,7 +4343,8 @@ void CharacterBase::attack(ABType type)
 		sAttack(SKILL3);
 		break;
 	case OUGIS1:
-		if ((isNotPlayer() || _isAI) && !(_isControlled && _controller && _controller->isPlayer()))
+		if ((isNotPlayer() || _isAI) && !(_isControlled && _controller && _controller->isPlayer()) &&
+			!(isPlayer() && HudLayer::s_noCD[3])) // tanpa cooldown: AI juga tidak memotong chakra
 		{
 			uint32_t ckr = getCKR();
 			if (ckr >= 15000)
@@ -4348,6 +4360,8 @@ void CharacterBase::attack(ABType type)
 			{
 				_isCanOugis1 = false;
 			}
+			if (isPlayer())
+				getGameLayer()->setCKRLose(false);
 		}
 
 		_attackValue = getSAttackValue4();
@@ -4357,7 +4371,8 @@ void CharacterBase::attack(ABType type)
 		oAttack(OUGIS1);
 		break;
 	case OUGIS2:
-		if ((isNotPlayer() || _isAI) && !(_isControlled && _controller && _controller->isPlayer()))
+		if ((isNotPlayer() || _isAI) && !(_isControlled && _controller && _controller->isPlayer()) &&
+			!(isPlayer() && HudLayer::s_noCD[4])) // tanpa cooldown: AI juga tidak memotong chakra
 		{
 			uint32_t ckr2 = getCKR2();
 			if (ckr2 >= 25000)
@@ -4373,6 +4388,8 @@ void CharacterBase::attack(ABType type)
 			{
 				_isCanOugis2 = false;
 			}
+			if (isPlayer())
+				getGameLayer()->setCKRLose(true);
 		}
 
 		_attackValue = getSAttackValue5();
@@ -4441,6 +4458,8 @@ void CharacterBase::sAttack(ABType type)
 					getGameLayer()->setSkillFinish(false);
 				}
 				runAction(_skill1Action);
+				if (isPlayer() && _isAI)
+					getGameLayer()->getHudLayer()->skill1Button->beganAnimation();
 			}
 			_isCanSkill1 = false;
 
@@ -4456,6 +4475,8 @@ void CharacterBase::sAttack(ABType type)
 					getGameLayer()->setSkillFinish(false);
 				}
 				runAction(_skill2Action);
+				if (isPlayer() && _isAI)
+					getGameLayer()->getHudLayer()->skill2Button->beganAnimation();
 			}
 
 			_isCanSkill2 = false;
@@ -4473,6 +4494,8 @@ void CharacterBase::sAttack(ABType type)
 					getGameLayer()->setSkillFinish(false);
 				}
 				runAction(_skill3Action);
+				if (isPlayer() && _isAI)
+					getGameLayer()->getHudLayer()->skill3Button->beganAnimation();
 			}
 			_isCanSkill3 = false;
 
