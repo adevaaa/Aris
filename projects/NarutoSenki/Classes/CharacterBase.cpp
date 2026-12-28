@@ -10,6 +10,7 @@
 #include "Systems/BuffSystem.hpp"
 #include "Systems/SummonSystem.hpp"
 #include "Systems/LuaAI.hpp"
+#include "Systems/MirrorShadowSystem.hpp"
 #include "Utils/Debug/UnitDebug.hpp"
 
 CharacterBase::CharacterBase()
@@ -162,6 +163,37 @@ void CharacterBase::setHPbar()
 
 void CharacterBase::setShadows()
 {
+}
+
+void CharacterBase::onEnter()
+{
+	Sprite::onEnter();
+	// Tunda satu frame: menambah child saat GameLayer sedang me-loop child-nya bisa crash.
+	if (!_mirrorAttached)
+		scheduleOnce(schedule_selector(CharacterBase::deferAttachMirror), 0.0f);
+}
+
+void CharacterBase::deferAttachMirror(float)
+{
+	attachMirrorShadow();
+}
+
+void CharacterBase::attachMirrorShadow()
+{
+	if (_mirrorAttached)
+		return;
+
+	auto layer = getGameLayer();
+	if (!layer || getParent() != static_cast<Node *>(layer))
+		return;
+	if (isTower() || isGuardian())
+		return;
+
+	if (auto mirror = MirrorSprite::create(this))
+	{
+		_mirrorAttached = true;
+		layer->addChild(mirror, kShadowOrder);
+	}
 }
 
 void CharacterBase::changeHPbar()
@@ -352,6 +384,8 @@ void CharacterBase::update(float dt)
 	if (_shadow)
 	{
 		_shadow->setPosition(Vec2(getPositionX(), _originY ? _originY : getPositionY()));
+		// bayangan biasa disembunyikan untuk unit yang sedang dipantulkan
+		_shadow->setOpacity(MirrorShadow::applies(this) ? 0 : 255);
 	}
 
 	if (!_isControlled && _state != State::DEAD)
