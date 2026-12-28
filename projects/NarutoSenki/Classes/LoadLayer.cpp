@@ -1,4 +1,5 @@
 #include "LoadLayer.h"
+#include "CrashHandler.h"
 #include "GameMode/GameModeImpl.h"
 #include "Systems/AiCompat.hpp"
 #include "CharacterBase.h"
@@ -455,6 +456,10 @@ void LoadLayer::unloadAllCharsIMG(const vector<Hero *> &players)
 
 void LoadLayer::setLoadingAnimation(const char *player, int index)
 {
+	// Kalau frame {Hero}_Walk_01 tidak ada, sprite bernilai null dan game crash: catat hero-nya di log.
+	CrashContextScope crashScope;
+	setCrashContext("LoadLayer::setLoadingAnimation hero='%s' slot=%d frame='%s_Walk_01'", player, index, player);
+
 	auto loadingAvator = Sprite::createWithSpriteFrameName(format("{}_Walk_01", player).c_str());
 	loadingAvator->setFlipX(true);
 	loadingAvator->setPosition(Vec2(winSize.width - 100 + index * 16, 30));

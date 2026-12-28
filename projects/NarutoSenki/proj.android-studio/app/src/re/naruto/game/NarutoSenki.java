@@ -40,6 +40,7 @@ public class NarutoSenki extends Cocos2dxActivity{
 		getWindow().setFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON, WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
 		readyAtLaunch = isDataReady();
 		requestStorageAccess();
+		CrashLogger.start();
 	}
 
 	// Sembunyikan status bar dan tombol navigasi (swipe dari tepi untuk memunculkan sementara)
@@ -62,6 +63,7 @@ public class NarutoSenki extends Cocos2dxActivity{
 	@Override
 	protected void onResume() {
 		super.onResume();
+		CrashLogger.start();
 		// Game sudah terlanjur start tanpa data eksternal: libnya tidak bisa dimuat ulang, jadi game harus dibuka ulang.
 		if (!readyAtLaunch && !dialogShown) {
 			dialogShown = true;

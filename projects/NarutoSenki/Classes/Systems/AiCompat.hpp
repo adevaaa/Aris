@@ -1590,12 +1590,20 @@ private:
 
 			if (section == "transform")
 			{
-				key = unquote(key);
-				val = unquote(val);
-				if (!key.empty() && !val.empty())
+				// "A = B > C" sama dengan "A = B" lalu "B = C". Rantai boleh kembali ke awal (... > A).
+				std::string from = unquote(key);
+				for (size_t start = 0; start <= val.size();)
 				{
-					rawTransformMap()[key] = val;
-					CCLOG("[AiCompat] Transform %s -> %s", key.c_str(), val.c_str());
+					auto gt = val.find('>', start);
+					if (gt == std::string::npos)
+						gt = val.size();
+					const std::string to = unquote(trim(val.substr(start, gt - start)));
+					start = gt + 1;
+					if (from.empty() || to.empty())
+						continue;
+					rawTransformMap()[from] = to;
+					CCLOG("[AiCompat] Transform %s -> %s", from.c_str(), to.c_str());
+					from = to;
 				}
 				continue;
 			}
