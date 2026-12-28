@@ -366,23 +366,7 @@ void GameModeLayer::selectMode(GameMode mode)
 			modes.at(i).isLocked = true;
 		CCLOG("Selected %s mode", data.title.c_str());
 
-		s_GameMode = mode;
-		bool customSelect = false;
-		if (Cheats < kMaxCheats && (mode == GameMode::FourVsFour || mode == GameMode::HardCore_4Vs4))
-		{
-			customSelect = false;
-		}
-		else if (mode != GameMode::RandomDeathmatch && mode != GameMode::Clone)
-		{
-			customSelect = Cheats >= kMaxCheats;
-		}
-
-		// Dari tombol Yes di kotak HardCore (StartMenu): aktifkan pilih tim
-		if (enableCustomSelect && mode != GameMode::RandomDeathmatch)
-		{
-			customSelect = true;
-		}
-		enableCustomSelect = false; // sekali pakai
+		const bool customSelect = prepareMode(mode);
 
 		// call lua global function StartMenu.enterSelectLayer
 		auto pStack = get_luastack;
@@ -399,6 +383,47 @@ void GameModeLayer::selectMode(GameMode mode)
 		handler->setEnableGear(s_gearEnabled);
 		handler->setEnableGuardian(s_guardEnabled);
 	}
+}
+
+// Bagian game yang sama untuk layar C++ maupun GameModeLayer.lua
+bool GameModeLayer::prepareMode(GameMode mode)
+{
+	s_GameMode = mode;
+	bool customSelect = false;
+	if (Cheats < kMaxCheats && (mode == GameMode::FourVsFour || mode == GameMode::HardCore_4Vs4))
+		customSelect = false;
+	else if (mode != GameMode::RandomDeathmatch && mode != GameMode::Clone)
+		customSelect = Cheats >= kMaxCheats;
+
+	// Dari tombol Yes di kotak HardCore (StartMenu): aktifkan pilih tim
+	if (enableCustomSelect && mode != GameMode::RandomDeathmatch)
+		customSelect = true;
+	enableCustomSelect = false; // sekali pakai
+	return customSelect;
+}
+
+int GameModeLayer::luaPrepare(lua_State *L)
+{
+	const int mode = (int)luaL_checkinteger(L, 1);
+	luaL_argcheck(L, mode >= 0 && mode < (int)GameMode::__Internal_Max_Length, 1, "mode tidak dikenal");
+	lua_pushboolean(L, prepareMode((GameMode)mode));
+	return 1;
+}
+
+int GameModeLayer::luaApply(lua_State *L)
+{
+	auto handler = getGameModeHandler();
+	handler->setOldCheats(Cheats);
+	handler->init();
+	handler->setEnableGear(lua_toboolean(L, 1) != 0);
+	handler->setEnableGuardian(lua_toboolean(L, 2) != 0);
+	return 0;
+}
+
+void GameModeLayer::registerLua(lua_State *L)
+{
+	lua_register(L, "gameModePrepare", luaPrepare);
+	lua_register(L, "gameModeApply", luaApply);
 }
 
 bool GameModeLayer::setSelect(GameMode mode)

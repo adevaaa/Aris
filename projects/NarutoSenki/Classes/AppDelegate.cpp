@@ -1,4 +1,5 @@
 #include "AppDelegate.h"
+#include "UI/GameModeLayer.h"
 #include "Systems/ArisFolder.hpp"
 #include "CCLuaEngine.h"
 #include "script_support/CCScriptSupport.h"
@@ -31,6 +32,7 @@ bool AppDelegate::applicationDidFinishLaunching()
 	auto pStack = pEngine->getLuaStack();
 	SwapState::registerLua(pStack->getLuaState());
 	WinLoseRecord::registerLua(pStack->getLuaState());
+	GameModeLayer::registerLua(pStack->getLuaState());
 
 #if (CC_TARGET_PLATFORM == CC_PLATFORM_MAC)
 	{

@@ -1,4 +1,7 @@
 #include "StartMenu.h"
+#ifdef __ANDROID__
+#include <android/log.h>
+#endif
 
 GameMode s_GameMode = GameMode::Classic;
 std::array<std::unique_ptr<IGameModeHandler>, GameMode::__Internal_Max_Length> s_ModeHandlers = {
@@ -534,6 +537,19 @@ void StartMenu::onHardLayerCallBack()
 
 void StartMenu::onTrainingCallBack()
 {
+	// Layar pilih mode dari lua/ui/GameModeLayer.lua; kalau tidak ada / error, pakai layar C++
+	lua_State *L = get_luastack->getLuaState();
+	lua_getglobal(L, "enterGameModeLayer");
+	if (lua_isfunction(L, -1))
+	{
+		if (lua_pcall(L, 0, 0, 0) == 0)
+			return;
+#ifdef __ANDROID__
+		__android_log_print(ANDROID_LOG_ERROR, "ARIS_UI", "%s", lua_tostring(L, -1));
+#endif
+	}
+	lua_pop(L, 1);
+
 	// Enter game mode scene
 	auto modeScene = Scene::create();
 	auto gameModeLayer = GameModeLayer::create();

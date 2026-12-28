@@ -1,6 +1,12 @@
 #pragma once
 #include "GameMode/GameModeImpl.h"
 
+extern "C"
+{
+#include "lauxlib.h"
+#include "lua.h"
+}
+
 class ModeMenuButton;
 
 class GameModeLayer : public Layer
@@ -20,7 +26,14 @@ public:
 
 	CREATE_FUNC(GameModeLayer);
 
+	// Fungsi untuk GameModeLayer.lua
+	static void registerLua(lua_State *L);
+	static bool prepareMode(GameMode mode);
+
 private:
+	static int luaPrepare(lua_State *L);
+	static int luaApply(lua_State *L);
+
 	inline bool setSelect(GameMode mode);
 
 	CCLabelTTF *menuLabel = nullptr;
