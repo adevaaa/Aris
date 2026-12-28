@@ -14,41 +14,149 @@ static bool s_gearEnabled = true;
 static bool s_guardEnabled = true; // Guardian (Juubi), default aktif seperti perilaku sebelumnya
 
 // Gaya teks sama dengan SelectLayer.lua: font njNaruto, putih, outline hitam (8 arah).
-static const char *kGearFont = "Fonts/njNaruto.ttf";
-static const float kGearSize = 30.0f;
-static const ccColor3B kGearOn = ccc3(255, 255, 255);
-static const ccColor3B kGearOff = ccc3(128, 128, 128);
+static const char *kOptFont = "Fonts/njNaruto.ttf";
+static const float kOptSize = 24.0f;
+static const ccColor3B kOptOn = ccc3(255, 255, 255);
+static const ccColor3B kOptOff = ccc3(128, 128, 128);
 
-// Tombol toggle bergaya SelectLayer.lua: teks putih (aktif) / abu-abu (nonaktif), outline hitam 8 arah.
-// `front` = label depan, dipakai untuk mengganti warna saat ditekan.
-static MenuItemSprite *createToggleItem(const char *text, bool enabled, Ref *target, SEL_MenuHandler selector,
-										const Vec2 &pos, CCLabelTTF *&front)
+static const char *kKeyGear = "optGear";
+static const char *kKeyGuardian = "optGuardian";
+
+static CCLabelTTF *addOutlinedText(Node *parent, const char *text, const Vec2 &pos)
 {
-	auto probe = CCLabelTTF::create(text, kGearFont, kGearSize);
-	const Size sz(probe->getContentSize().width + 4, probe->getContentSize().height + 4);
-
-	auto hit = Sprite::create(); // area sentuh kosong seukuran teks
-	hit->setContentSize(sz);
-	auto item = MenuItemSprite::create(hit, nullptr, nullptr, target, selector);
-	item->setAnchorPoint(Vec2(0, 0));
-	item->setPosition(pos);
-
-	static const int kOff[8][2] = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}, {1, 1}, {-1, 1}, {1, -1}, {-1, -1}};
-	for (auto &o : kOff)
+	static const int kDir[8][2] = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}, {1, 1}, {-1, 1}, {1, -1}, {-1, -1}};
+	for (auto &d : kDir)
 	{
-		auto stroke = CCLabelTTF::create(text, kGearFont, kGearSize);
+		auto stroke = CCLabelTTF::create(text, kOptFont, kOptSize);
 		stroke->setColor(ccc3(0, 0, 0));
-		stroke->setAnchorPoint(Vec2(0.5f, 0.5f));
-		stroke->setPosition(Vec2(sz.width / 2 + o[0], sz.height / 2 + o[1]));
-		item->addChild(stroke);
+		stroke->setPosition(Vec2(pos.x + d[0], pos.y + d[1]));
+		parent->addChild(stroke, 1);
 	}
-	front = CCLabelTTF::create(text, kGearFont, kGearSize);
-	front->setAnchorPoint(Vec2(0.5f, 0.5f));
-	front->setPosition(Vec2(sz.width / 2, sz.height / 2));
-	front->setColor(enabled ? kGearOn : kGearOff);
-	item->addChild(front);
-	return item;
+	auto front = CCLabelTTF::create(text, kOptFont, kOptSize);
+	front->setPosition(pos);
+	parent->addChild(front, 2);
+	return front;
 }
+
+// Kotak Options (gaya Mod Menu): latar confirm_bg.png, ditutup dengan close_btn.png
+// atau dengan menekan di luar kotak. Semua sentuhan ditelan selama terbuka.
+class OptionsPopup : public Layer
+{
+public:
+	CREATE_FUNC(OptionsPopup);
+
+	bool init()
+	{
+		if (!Layer::init())
+			return false;
+
+		addChild(LayerColor::create(ccc4(0, 0, 0, 120), winSize.width, winSize.height), 0);
+
+		const Vec2 center(winSize.width / 2, winSize.height / 2);
+		auto bg = Sprite::createWithSpriteFrameName("confirm_bg.png");
+		bg->setPosition(center);
+		addChild(bg, 0);
+
+		const Size panel = bg->getContentSize();
+		_panelRect = CCRect(center.x - panel.width / 2, center.y - panel.height / 2, panel.width, panel.height);
+
+		addRow(0, "Guardian", s_guardEnabled, center.y + 18);
+		addRow(1, "Gears", s_gearEnabled, center.y - 18);
+		buildCloseButton();
+		return true;
+	}
+
+	void onEnter()
+	{
+		Layer::onEnter();
+		Director::sharedDirector()->getTouchDispatcher()->addTargetedDelegate(this, -200, true);
+	}
+
+	void onExit()
+	{
+		Director::sharedDirector()->getTouchDispatcher()->removeDelegate(this);
+		Layer::onExit();
+	}
+
+	bool ccTouchBegan(Touch *touch, Event *event) { return true; }
+
+	void ccTouchEnded(Touch *touch, Event *event)
+	{
+		const Vec2 p = convertTouchToNodeSpace(touch);
+
+		if (_closeRect.containsPoint(p) || !_panelRect.containsPoint(p))
+		{
+			SimpleAudioEngine::sharedEngine()->playEffect("Audio/Menu/cancel.ogg");
+			removeFromParentAndCleanup(true);
+			return;
+		}
+
+		for (int i = 0; i < 2; i++)
+		{
+			if (!_rowRect[i].containsPoint(p))
+				continue;
+
+			bool &value = i == 0 ? s_guardEnabled : s_gearEnabled;
+			value = !value;
+			UserDefault::sharedUserDefault()->setBoolForKey(i == 0 ? kKeyGuardian : kKeyGear, value);
+			UserDefault::sharedUserDefault()->flush();
+			showValue(i, value);
+			SimpleAudioEngine::sharedEngine()->playEffect("Audio/Menu/select.ogg");
+			return;
+		}
+	}
+
+private:
+	void addRow(int i, const char *title, bool enabled, float y)
+	{
+		const float cx = winSize.width / 2;
+		addOutlinedText(this, title, Vec2(cx - 45, y));
+
+		_value[i] = Node::create();
+		_value[i]->setPosition(Vec2(cx + 60, y));
+		addChild(_value[i], 2);
+		showValue(i, enabled);
+
+		_rowRect[i] = CCRect(cx + 25, y - 17, 70, 34);
+	}
+
+	void showValue(int i, bool enabled)
+	{
+		_value[i]->removeAllChildren();
+		addOutlinedText(_value[i], enabled ? "On" : "Off", Vec2(0, 0))->setColor(enabled ? kOptOn : kOptOff);
+	}
+
+	void buildCloseButton()
+	{
+		const float size = 26.0f;
+		const Vec2 pos(_panelRect.getMaxX() - size / 2 - 4, _panelRect.getMaxY() - size / 2 - 4);
+		const char *paths[] = {"Img/ModMenu/close_btn.png", "Img/Close_btn.png", "Img/close_btn.png"};
+
+		Sprite *close = nullptr;
+		for (auto path : paths)
+		{
+			if (FileUtils::sharedFileUtils()->isFileExist(path))
+			{
+				close = Sprite::create(path);
+				break;
+			}
+		}
+		if (!close)
+			close = Sprite::createWithSpriteFrameName("close_btn1.png");
+		if (close)
+		{
+			close->setScale(size / close->getContentSize().height);
+			close->setPosition(pos);
+			addChild(close, 3);
+		}
+		_closeRect = CCRect(pos.x - size / 2 - 6, pos.y - size / 2 - 6, size + 12, size + 12);
+	}
+
+	CCRect _panelRect;
+	CCRect _closeRect;
+	CCRect _rowRect[2];
+	Node *_value[2] = {nullptr, nullptr};
+};
 
 // const GameModeData &GameModeData::from(const char *path)
 // {
@@ -138,42 +246,46 @@ bool GameModeLayer::init()
 	menuLabel->setPosition(Vec2(10, 2));
 	addChild(menuLabel, 5);
 
-	// tombol "Gear" dan "Gard" (kiri bawah, di atas label mode): putih = aktif, abu-abu = nonaktif
-	{
-		const float toggleY = 38;
-		auto gearItem = createToggleItem("Gear", s_gearEnabled, this, menu_selector(GameModeLayer::toggleGear),
-										 Vec2(40, toggleY), gearLabel);
-		auto guardItem = createToggleItem("Gard", s_guardEnabled, this, menu_selector(GameModeLayer::toggleGuardian),
-										  Vec2(gearItem->getPositionX() + gearItem->getContentSize().width + 25, toggleY), guardLabel);
-
-		Menu *toggle_menu = Menu::create(gearItem, guardItem, nullptr);
-		toggle_menu->setAnchorPoint(Vec2(0, 0));
-		toggle_menu->setPosition(Vec2(0, 0));
-		addChild(toggle_menu, 6);
-	}
+	// Pilihan Gears & Guardian yang tersimpan
+	s_gearEnabled = UserDefault::sharedUserDefault()->getBoolForKey(kKeyGear, true);
+	s_guardEnabled = UserDefault::sharedUserDefault()->getBoolForKey(kKeyGuardian, true);
 
 	// init return button
-	auto return_img = MenuItemSprite::create(Sprite::create("UI/return_btn.png"), nullptr, nullptr, this, menu_selector(GameModeLayer::backToMenu));
+	auto return_sprite = Sprite::create("UI/return_btn.png");
+	auto return_img = MenuItemSprite::create(return_sprite, nullptr, nullptr, this, menu_selector(GameModeLayer::backToMenu));
 	Menu *return_btn = Menu::create(return_img, nullptr);
 	return_btn->setAnchorPoint(Vec2(1, 0.5f));
 	return_btn->setPosition(winSize.width - 38, 65);
 	addChild(return_btn, 5);
 
+	// tombol Options, tepat di atas Return, lebarnya disamakan
+	{
+		auto img = Sprite::create("Img/Options.png");
+		if (!img) // gambar belum ada: pakai teks supaya tombol tetap bisa ditekan
+		{
+			img = Sprite::create();
+			img->setContentSize(Size(70, 28));
+			addOutlinedText(img, "Options", Vec2(35, 14));
+		}
+
+		auto options_item = MenuItemSprite::create(img, nullptr, nullptr, this, menu_selector(GameModeLayer::openOptions));
+		const Size ret = return_img->getContentSize();
+		const float scale = ret.width / options_item->getContentSize().width;
+		options_item->setScale(scale);
+
+		Menu *options_btn = Menu::create(options_item, nullptr);
+		options_btn->setPosition(return_btn->getPositionX(),
+								 return_btn->getPositionY() + (ret.height + options_item->getContentSize().height * scale) / 2 + 6);
+		addChild(options_btn, 5);
+	}
+
 	return Layer::init();
 }
 
-void GameModeLayer::toggleGear(Ref *sender)
+void GameModeLayer::openOptions(Ref *sender)
 {
-	s_gearEnabled = !s_gearEnabled;
-	if (gearLabel)
-		gearLabel->setColor(s_gearEnabled ? kGearOn : kGearOff);
-}
-
-void GameModeLayer::toggleGuardian(Ref *sender)
-{
-	s_guardEnabled = !s_guardEnabled;
-	if (guardLabel)
-		guardLabel->setColor(s_guardEnabled ? kGearOn : kGearOff);
+	SimpleAudioEngine::sharedEngine()->playEffect("Audio/Menu/select.ogg");
+	addChild(OptionsPopup::create(), 100);
 }
 
 void GameModeLayer::backToMenu(Ref *sender)
@@ -283,7 +395,7 @@ void GameModeLayer::selectMode(GameMode mode)
 		auto handler = getGameModeHandler();
 		handler->setOldCheats(Cheats);
 		handler->init();
-		// Pilihan tombol Gear dan Gard menimpa nilai bawaan mode
+		// Pilihan di Options menimpa nilai bawaan mode
 		handler->setEnableGear(s_gearEnabled);
 		handler->setEnableGuardian(s_guardEnabled);
 	}
