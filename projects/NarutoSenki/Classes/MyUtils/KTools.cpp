@@ -22,13 +22,17 @@ static void showErrorToast(const string &title, const string &message)
 
 	// Gaya dialog: kotak hitam bertepi putih, judul di kiri atas, garis pemisah, lalu pesan
 	const float width = winSize.width * 0.4f;
-	auto titleLabel = CCLabelTTF::create(title.c_str(), FONT_NAME, 11);
+	// Huruf digambar seukuran piksel layar lalu diperkecil, supaya tidak buram saat layar memperbesar game
+	const float k = MAX(1.f, CCEGLView::sharedOpenGLView()->getScaleY() / Director::sharedDirector()->getContentScaleFactor());
+	auto titleLabel = CCLabelTTF::create(title.c_str(), FONT_NAME, 11 * k);
+	titleLabel->setScale(1 / k);
 	titleLabel->setColor(ccc3(255, 255, 255));
 	// lebar tetap, tinggi 0: path yang panjang turun baris
-	auto textLabel = CCLabelTTF::create(message.c_str(), FONT_NAME, 9, CCSizeMake(width - 16, 0), kCCTextAlignmentCenter);
+	auto textLabel = CCLabelTTF::create(message.c_str(), FONT_NAME, 9 * k, CCSizeMake((width - 16) * k, 0), kCCTextAlignmentCenter);
+	textLabel->setScale(1 / k);
 
-	const float titleH = titleLabel->getContentSize().height + 8;
-	const float textH = textLabel->getContentSize().height + 12;
+	const float titleH = titleLabel->getContentSize().height / k + 8;
+	const float textH = textLabel->getContentSize().height / k + 12;
 	const float height = titleH + textH;
 
 	auto box = CCLayerColor::create(ccc4(0, 0, 0, 255), width, height);

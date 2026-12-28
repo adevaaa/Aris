@@ -86,6 +86,7 @@ public:
 		lua_register(L, "swapCurrent", luaCurrent);
 		lua_register(L, "swapNext", luaNext);
 		lua_register(L, "swapApply", luaApply);
+		lua_register(L, "assetFrame", luaAssetFrame); // dipakai SkillLayer.lua
 	}
 
 private:
@@ -109,6 +110,15 @@ private:
 			lua_pushnil(L);
 		else
 			lua_pushstring(L, name.c_str());
+		return 1;
+	}
+
+	// assetFrame("Fukasaku_skill1") -> "A_skill1.png" (alias #Assets); "" jika ditandai Null
+	static int luaAssetFrame(lua_State *L)
+	{
+		const std::string key = luaL_checkstring(L, 1);
+		const std::string frame = AiCompat::isNullAsset(key) ? std::string() : AiCompat::assetFrame(key);
+		lua_pushstring(L, frame.c_str());
 		return 1;
 	}
 
