@@ -1133,6 +1133,22 @@ FiniteTimeAction *CharacterBase::createAnimation(CCArray *ationArray, uint8_t fp
 				{
 					list.pushBack(CallFunc::create(std::bind(&CharacterBase::setSpawn, this, keyValue)));
 				}
+				else if (key == "setRandomMon")
+				{
+					list.pushBack(CallFunc::create(std::bind(&CharacterBase::setRandomMon, this, keyValue)));
+				}
+				else if (key == "setRandomBullet")
+				{
+					list.pushBack(CallFunc::create(std::bind(&CharacterBase::setRandomBullet, this, keyValue)));
+				}
+				else if (key == "setRandomSpawn")
+				{
+					list.pushBack(CallFunc::create(std::bind(&CharacterBase::setRandomSpawn, this, keyValue)));
+				}
+				else if (key == "setRandomSound")
+				{
+					list.pushBack(CallFunc::create(std::bind(&CharacterBase::setRandomSound, this, keyValue)));
+				}
 				else if (key == "setZoomIn")
 				{
 					list.pushBack(CallFunc::create(std::bind(&CharacterBase::setZoomIn, this, dic->valueForKey(key)->intValue())));
@@ -2343,6 +2359,13 @@ void CharacterBase::setCommand(const string &cmd)
 void CharacterBase::setBuff(int buffValue)
 {
 	float buffStayTime = _attackRangeY;
+
+	// assist: catat semua jenis buff, termasuk yang tidak mengisi _skill*BuffValue
+	if (_assistPhase == 1)
+	{
+		_assistBuffUsed = true;
+		_assistBuffLimit = buffStayTime > 0 ? std::min(buffStayTime, 30.0f) : 6.0f;
+	}
 
 	// AiCompat.lua (#Buff): buff dengan id bebas. Jika pemilik punya definisi untuk id ini, kode bawaan dilewati.
 	if (BuffSystem::apply(this, buffValue, buffStayTime))
@@ -5977,6 +6000,76 @@ void CharacterBase::setContinue(const string &target)
 	runAction(action);
 }
 
+// "a, b,c" -> {"a","b","c"} (spasi di tepi dibuang, isian kosong dilewati)
+static std::vector<string> splitRandomList(const string &arg)
+{
+	std::vector<string> items;
+	size_t start = 0;
+	while (start <= arg.size())
+	{
+		size_t end = arg.find(',', start);
+		if (end == string::npos)
+			end = arg.size();
+		const string item = arg.substr(start, end - start);
+		const auto first = item.find_first_not_of(" \t\r\n");
+		if (first != string::npos)
+			items.push_back(item.substr(first, item.find_last_not_of(" \t\r\n") - first + 1));
+		start = end + 1;
+	}
+	return items;
+}
+
+static size_t randomIndex(size_t count)
+{
+	const size_t i = static_cast<size_t>(CCRANDOM_0_1() * count);
+	return i < count ? i : count - 1; // CCRANDOM_0_1 bisa tepat 1.0
+}
+
+void CharacterBase::setRandomMon(const string &arg)
+{
+	const auto items = splitRandomList(arg);
+	if (!items.empty())
+		setMon(items[randomIndex(items.size())]);
+}
+
+void CharacterBase::setRandomBullet(const string &arg)
+{
+	const auto items = splitRandomList(arg);
+	if (!items.empty())
+		setBullet(items[randomIndex(items.size())]);
+}
+
+// "Nama,NomorSkill,Nama,NomorSkill,..."
+void CharacterBase::setRandomSpawn(const string &arg)
+{
+	const auto items = splitRandomList(arg);
+	if (items.empty() || items.size() % 2 != 0)
+	{
+		CCLOG("setRandomSpawn: '%s' harus berpasangan (contoh: Minato,01,Naruto,03)", arg.c_str());
+		return;
+	}
+	const size_t i = randomIndex(items.size() / 2) * 2;
+	setSpawn(items[i] + "," + items[i + 1]);
+}
+
+// File tanpa folder memakai folder file sebelumnya: "Audio/A/x.ogg,y.ogg"
+void CharacterBase::setRandomSound(const string &arg)
+{
+	auto items = splitRandomList(arg);
+	if (items.empty())
+		return;
+	string folder;
+	for (auto &item : items)
+	{
+		const auto slash = item.find_last_of('/');
+		if (slash != string::npos)
+			folder = item.substr(0, slash + 1);
+		else
+			item = folder + item;
+	}
+	setSound(items[randomIndex(items.size())]);
+}
+
 static const float kAssistTime = 0.3f;
 static const float kAssistHeight = 180.0f;
 
@@ -6062,7 +6155,6 @@ void CharacterBase::assistTick(float dt)
 		idle();
 		const ABType types[] = {SKILL1, SKILL2, SKILL3, OUGIS1, OUGIS2};
 		attack(types[_assistSkillNo - 1]);
-		_assistBuffLimit = _attackRangeY > 0 ? std::min(_attackRangeY + 1.5f, 30.0f) : 6.0f;
 		_assistPhase = 1;
 		_assistTime = 0.0f;
 	}
@@ -6074,7 +6166,7 @@ void CharacterBase::assistTick(float dt)
 			if (_assistTime > 20.0f)
 				assistLeave();
 		}
-		else if (_assistStarted && (_skillChangeBuffValue || _skillUPBuffValue))
+		else if (_assistStarted && _assistBuffUsed)
 		{
 			_assistPhase = 2; // jurus Buff: pakai AI sampai Buff habis
 			_assistTime = 0.0f;
@@ -6083,7 +6175,7 @@ void CharacterBase::assistTick(float dt)
 		else if (_assistStarted || _assistTime > 1.0f)
 			assistLeave();
 	}
-	else if (!(_skillChangeBuffValue || _skillUPBuffValue) || _assistTime > _assistBuffLimit)
+	else if (_assistTime > _assistBuffLimit)
 		assistLeave();
 }
 

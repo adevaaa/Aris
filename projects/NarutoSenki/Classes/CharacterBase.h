@@ -460,6 +460,11 @@ public:
 	void setContinue(const string &target);
 	// <e type="setSpawn">Minato,01</e>
 	void setSpawn(const string &arg);
+	// pilih satu secara acak setiap event dijalankan
+	void setRandomMon(const string &arg);
+	void setRandomBullet(const string &arg);
+	void setRandomSpawn(const string &arg);
+	void setRandomSound(const string &arg);
 	void assistTick(float dt);
 	void assistLeave();
 	int _assistPhase = 0;
@@ -467,6 +472,7 @@ public:
 	float _assistTime = 0.0f;
 	float _assistBuffLimit = 6.0f;
 	bool _assistStarted = false;
+	bool _assistBuffUsed = false; // skill assist memanggil setBuff (jenis apa pun)
 	Vec2 _assistLandPos;
 	// <e type="setZoomIn">20</e> / <e type="setZoomOut">20</e>
 	void setZoomIn(int percent) { if (percent > 0) _zoomTarget += percent / 50.0f; }

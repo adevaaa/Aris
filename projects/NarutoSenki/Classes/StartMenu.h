@@ -64,6 +64,13 @@ public:
 	void onCreditsCallBack();
 	void onExitCallBack();
 
+	// dialog konfirmasi keluar
+	Layer *exitLayer;
+	void showExitDialog();
+	void closeExitDialog();
+	void onExitYes(Ref *sender);
+	void onExitNo(Ref *sender);
+
 	void onNewsBtn(Ref *sender);
 	void onLoginBtn(Ref *sender);
 
