@@ -165,6 +165,7 @@ uint32_t HudLayer::s_hpOldMax = 0;
 bool HudLayer::s_hpLock = true;
 int HudLayer::s_hpChoice = 0;
 bool HudLayer::s_noCD[9] = {false};
+bool HudLayer::s_trueDmg[6] = {false};
 
 bool HudLayer::init()
 {
@@ -175,6 +176,8 @@ bool HudLayer::init()
 	s_hpPreset = 0;
 	s_hpOldMax = 0;
 	s_hpChoice = 0;
+	for (auto &b : s_trueDmg)
+		b = false;
 	for (auto &b : s_noCD)
 		b = false;
 

@@ -140,6 +140,8 @@ public:
 	static uint32_t s_hpPreset;
 	// Cooldown: indeks 0-4 = skill01-05, 5-8 = item1-4. true = tanpa cooldown.
 	static bool s_noCD[9];
+	// True Damage: 0 = nAttack, 1-5 = Skill1-5 (pemain saja)
+	static bool s_trueDmg[6];
 
 	// Coins: setiap ditekan, coin pemain DITAMBAH sebesar amount (bukan di-set / di-reset).
 	static void addCoins(uint32_t amount);

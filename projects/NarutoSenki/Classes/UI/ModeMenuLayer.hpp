@@ -26,6 +26,7 @@ struct ModMenuConfig
 	float panelScale = 0.60f, headerSize = 13.0f, optionSize = 10.0f, closeSize = 26.0f;
 	ccColor3B headerColor = ccc3(255, 160, 50), onColor = ccc3(255, 255, 255), offColor = ccc3(128, 128, 128);
 	std::string titleCoins = "Coins", titleAI = "AI", titleHp = "HP", titleCD = "Cooldown";
+	std::string titleTd = "True Damage";
 	std::string titleAITeam = "AI Team", titleAIEnemy = "AI Enemy";
 	std::string titleCoinsTeam = "Coins Team", titleHpTeam = "HP Team", titleCDTeam = "CD Team";
 	std::string titleHpEnemy = "HP Enemy";
@@ -123,6 +124,7 @@ inline ModMenuConfig loadModMenuConfig()
 			c.hpLock = lua_toboolean(L, -1) != 0;
 		lua_pop(L, 1);
 		readStr("titleCD", c.titleCD);
+		readStr("titleTd", c.titleTd);
 		readNum("panelScale", c.panelScale);
 		readNum("headerSize", c.headerSize);
 		readNum("optionSize", c.optionSize);
@@ -345,7 +347,8 @@ public:
 		GCoin = 0,
 		GAI,
 		GHp,
-		GCD
+		GCD,
+		GTd
 	};
 
 	enum Page
@@ -469,8 +472,8 @@ private:
 	Node *_content = nullptr;
 	vector<Hit> _hits;
 	int _page = PPlayer;
-	int _val[3][4];				  // indeks nilai per halaman & grup
-	int _target[3][4] = {{0}};	  // karakter yang dipilih per halaman & grup
+	int _val[3][5];				  // indeks nilai per halaman & grup
+	int _target[3][5] = {{0}};	  // karakter yang dipilih per halaman & grup
 	int _flash = -1;			  // grup Coins yang sedang berkedip
 	bool _closing = false;
 
@@ -575,6 +578,9 @@ private:
 		case GCD:
 			items = {{"Skill1", 0}, {"Skill2", 1}, {"Skill3", 2}, {"Skill4", 3}, {"Skill5", 4}, {"Item1", 5}, {"Item2", 6}, {"Item3", 7}, {"Item4", 8}};
 			break;
+		case GTd:
+			items = {{"nAttack", 0}, {"Skill1", 1}, {"Skill2", 2}, {"Skill3", 3}, {"Skill4", 4}, {"Skill5", 5}};
+			break;
 		}
 		return items;
 	}
@@ -604,6 +610,8 @@ private:
 				return HudLayer::s_hpChoice == v;
 			case GCD:
 				return HudLayer::s_noCD[v];
+			case GTd:
+				return HudLayer::s_trueDmg[v];
 			}
 			return false;
 		}
@@ -741,6 +749,9 @@ private:
 				else if (hero)
 					hero->_modNoCD ^= (1 << value);
 				break;
+			case GTd: // hanya halaman Player
+				HudLayer::s_trueDmg[value] = !active;
+				break;
 			}
 			rebuild();
 		};
@@ -772,11 +783,11 @@ private:
 
 		if (_page == PPlayer)
 		{
-			const string titles[] = {cfg.titleCoins, cfg.titleAI, cfg.titleHp, cfg.titleCD};
+			const string titles[] = {cfg.titleCoins, cfg.titleAI, cfg.titleHp, cfg.titleCD, cfg.titleTd};
 			const float titleW = innerW * 0.36f;
-			for (int i = 0; i < 4; ++i)
+			for (int i = 0; i < 5; ++i)
 			{
-				const float y = rowY(0.35f + 0.14f * i);
+				const float y = rowY(0.33f + 0.112f * i);
 				addText(" " + titles[i] + " ", kHeaderFont, kHeaderSize, kHeaderColor(), Vec2(left + titleW / 2, y), titleW);
 				addValueSelector((Group)i, Vec2(left + titleW + (innerW - titleW) / 2, y), innerW - titleW);
 			}

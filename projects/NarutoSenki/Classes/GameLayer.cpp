@@ -476,16 +476,36 @@ void GameLayer::updateViewPoint(float dt)
 		playerPoint = currentPlayer->getPosition();
 	}
 
-	int x = MAX(playerPoint.x, winSize.width / 2);
+	// zoom kamera dari setZoomIn / setZoomOut milik karakter yang diikuti kamera
+	CharacterBase *subject = controlChar ? controlChar : static_cast<CharacterBase *>(currentPlayer);
+	float target = 1.0f;
+	for (auto c : _CharacterArray)
+	{
+		if (c->getState() == State::IDLE || c->getState() == State::WALK || c->getState() == State::DEAD)
+			c->_zoomTarget = 1.0f; // aksi selesai: kembali normal
+		else if (c == subject || c->getMaster() == subject)
+			target += c->_zoomTarget - 1.0f;
+	}
+	const float mapW = currentMap->getMapSize().width * currentMap->getTileSize().width;
+	const float zMin = MAX(0.6f, winSize.width / mapW);
+	target = MIN(MAX(target, zMin), 2.0f);
+	float z = getScale() + (target - getScale()) * 0.2f;
+	if (fabsf(target - z) < 0.002f)
+		z = target;
+
+	int x = MAX(playerPoint.x, winSize.width / (2 * z));
 	int y = MAX(playerPoint.y, winSize.width / 2);
-	x = MIN(x, (currentMap->getMapSize().width * currentMap->getTileSize().width) - winSize.width / 2);
+	x = MIN(x, (currentMap->getMapSize().width * currentMap->getTileSize().width) - winSize.width / (2 * z));
 	y = MIN(y, (currentMap->getMapSize().height * currentMap->getTileSize().height) - winSize.height / 2);
 
 	Vec2 actualPoint = Vec2(x, y);
 	Vec2 centerPoint = Vec2(winSize.width / 2, y);
 	Vec2 viewPoint = centerPoint - actualPoint;
 
-	setPosition(viewPoint);
+	// tanah tetap di dasar layar
+	setScale(z);
+	const Vec2 A = getAnchorPointInPoints();
+	setPosition(Vec2(winSize.width / 2 - x * z - A.x * (1 - z), viewPoint.y * z - A.y * (1 - z)));
 	// Director::sharedDirector()->getScheduler()->setTimeScale(1.0f);
 }
 

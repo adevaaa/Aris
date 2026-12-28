@@ -2,6 +2,7 @@
 #include "Core/Provider.hpp"
 #include "HudLayer.h"
 #include "GameLayer.h"
+#include "LoadLayer.h"
 #include "GameMode/GameModeImpl.h"
 #include "MyUtils/CCShake.h"
 #include "Systems/AiCompat.hpp"
@@ -1123,6 +1124,22 @@ FiniteTimeAction *CharacterBase::createAnimation(CCArray *ationArray, uint8_t fp
 					float degrees = dic->valueForKey(key)->floatValue();
 					auto call = CallFunc::create(std::bind(&CharacterBase::setRotated, this, degrees));
 					list.pushBack(call);
+				}
+				else if (key == "setContinue")
+				{
+					list.pushBack(CallFunc::create(std::bind(&CharacterBase::setContinue, this, keyValue)));
+				}
+				else if (key == "setSpawn")
+				{
+					list.pushBack(CallFunc::create(std::bind(&CharacterBase::setSpawn, this, keyValue)));
+				}
+				else if (key == "setZoomIn")
+				{
+					list.pushBack(CallFunc::create(std::bind(&CharacterBase::setZoomIn, this, dic->valueForKey(key)->intValue())));
+				}
+				else if (key == "setZoomOut")
+				{
+					list.pushBack(CallFunc::create(std::bind(&CharacterBase::setZoomOut, this, dic->valueForKey(key)->intValue())));
 				}
 				else if (key == "setMove")
 				{
@@ -4303,7 +4320,7 @@ void CharacterBase::attack(ABType type)
 	switch (type)
 	{
 	case NAttack:
-		_attackValue = getNAttackValue();
+		_attackValue = getNAttackValue() + (isPlayer() && HudLayer::s_trueDmg[0] ? 10000 : 0);
 		_attackType = _nAttackType;
 		_attackRangeX = _nAttackRangeX;
 		_attackRangeY = _nAttackRangeY;
@@ -4316,7 +4333,7 @@ void CharacterBase::attack(ABType type)
 				getGameLayer()->getHudLayer()->skill1Button->click();
 		}
 
-		_attackValue = getSAttackValue1();
+		_attackValue = getSAttackValue1() + (isPlayer() && HudLayer::s_trueDmg[1] ? 10000 : 0);
 		_attackType = _sAttackType1;
 		_attackRangeX = _sAttackRangeX1;
 		_attackRangeY = _sAttackRangeY1;
@@ -4329,7 +4346,7 @@ void CharacterBase::attack(ABType type)
 				getGameLayer()->getHudLayer()->skill2Button->click();
 		}
 
-		_attackValue = getSAttackValue2();
+		_attackValue = getSAttackValue2() + (isPlayer() && HudLayer::s_trueDmg[2] ? 10000 : 0);
 		_attackType = _sAttackType2;
 		_attackRangeX = _sAttackRangeX2;
 		_attackRangeY = _sAttackRangeY2;
@@ -4342,7 +4359,7 @@ void CharacterBase::attack(ABType type)
 				getGameLayer()->getHudLayer()->skill3Button->click();
 		}
 
-		_attackValue = getSAttackValue3();
+		_attackValue = getSAttackValue3() + (isPlayer() && HudLayer::s_trueDmg[3] ? 10000 : 0);
 		_attackType = _sAttackType3;
 		_attackRangeX = _sAttackRangeX3;
 		_attackRangeY = _sAttackRangeY3;
@@ -4370,7 +4387,7 @@ void CharacterBase::attack(ABType type)
 				getGameLayer()->setCKRLose(false);
 		}
 
-		_attackValue = getSAttackValue4();
+		_attackValue = getSAttackValue4() + (isPlayer() && HudLayer::s_trueDmg[4] ? 10000 : 0);
 		_attackType = _sAttackType4;
 		_attackRangeX = _sAttackRangeX4;
 		_attackRangeY = _sAttackRangeY4;
@@ -4398,7 +4415,7 @@ void CharacterBase::attack(ABType type)
 				getGameLayer()->setCKRLose(true);
 		}
 
-		_attackValue = getSAttackValue5();
+		_attackValue = getSAttackValue5() + (isPlayer() && HudLayer::s_trueDmg[5] ? 10000 : 0);
 		_attackType = _sAttackType5;
 		_attackRangeX = _sAttackRangeX5;
 		_attackRangeY = _sAttackRangeY5;
@@ -5925,4 +5942,159 @@ uint32_t CharacterBase::applyHpLock(uint32_t var)
 	if (!isPlayer() && _modHpPreset != 0 && _modHpLock && _state != State::DEAD && var < _modHpPreset)
 		return _modHpPreset;
 	return var;
+}
+
+void CharacterBase::setContinue(const string &target)
+{
+	if (_level < 6)
+		return; // belum level 6: XML yang sedang jalan diteruskan
+
+	string s;
+	for (char ch : target)
+		if (ch != ' ' && ch != '\t')
+			s += (char)tolower((unsigned char)ch);
+
+	const int idx = luaAIParseXmlIndex(s.c_str());
+	CCArray *arr = idx < 0 ? nullptr : luaAIXmlArray(this, idx);
+	if (!arr || arr->count() == 0)
+	{
+		CCLOG("setContinue: aksi '%s' tidak ada untuk %s", target.c_str(), getName().c_str());
+		return;
+	}
+	auto action = createAnimation(arr, 10, false, true);
+	if (!action)
+		return;
+
+	auto it = _xmlSkillData.find(idx - 7);
+	if (it != _xmlSkillData.end())
+	{
+		_attackType = it->second.type;
+		_attackValue = it->second.value;
+		_attackRangeX = it->second.rangeX;
+		_attackRangeY = it->second.rangeY;
+	}
+	stopAllActions();
+	runAction(action);
+}
+
+static const float kAssistTime = 0.3f;
+static const float kAssistHeight = 180.0f;
+
+void CharacterBase::setSpawn(const string &arg)
+{
+	string name;
+	int skillNo = 1;
+	const auto comma = arg.find(',');
+	for (char ch : arg.substr(0, comma))
+		if (ch != ' ' && ch != '\t')
+			name += ch;
+	if (comma != string::npos)
+		skillNo = atoi(arg.c_str() + comma + 1);
+	if (name.empty() || skillNo < 1 || skillNo > 5 || !AiCompat::unitXmlExists(name))
+	{
+		CCLOG("setSpawn: '%s' salah atau XML tidak ada (contoh: Minato,01)", arg.c_str());
+		return;
+	}
+
+	// muat gambar hero kalau bukan peserta pertandingan
+	if (!getSpriteFrame(format("{}_Walk_01", name)))
+	{
+		auto path = format("Unit/Ninja/{}/{}.plist", name, name);
+		if (!FileUtils::sharedFileUtils()->isFileExist(path.c_str()))
+			return;
+		LoadLayer::perloadCharIMG(name);
+	}
+
+	Hero *assist = Provider::create(name, Role::Summon, _group);
+	if (!assist || !assist->_idleAction)
+		return;
+	CCArray *arrays[] = {assist->skill1Array, assist->skill2Array, assist->skill3Array, assist->skill4Array, assist->skill5Array};
+	if (!arrays[skillNo - 1] || arrays[skillNo - 1]->count() == 0)
+		return;
+
+	if (_master)
+	{
+		assist->setMaster(this);
+		assist->setSecMaster(_master);
+	}
+	else
+		assist->setMaster(this);
+
+	const float dir = _isFlipped ? -1.0f : 1.0f;
+	assist->_assistLandPos = Vec2(getPositionX() + dir * 48.0f, _originY ? _originY : getPositionY());
+	assist->_assistSkillNo = skillNo;
+	assist->setFlipX(_isFlipped);
+	assist->_isFlipped = _isFlipped;
+	assist->setPosition(assist->_assistLandPos + Vec2(0, kAssistHeight));
+	assist->_isInvincible = true; // kebal selama turun
+	assist->setHPbar();
+	if (assist->_hpBar)
+		assist->_hpBar->setScale(0.0f);
+	assist->setShadows();
+
+	auto gl = getGameLayer();
+	gl->_CharacterArray.push_back(assist);
+	gl->addChild(assist, -assist->_assistLandPos.y);
+	_monsterArray.push_back(assist); // ikut hilang kalau pemanggil mati
+
+	assist->setSound("Audio/Effect/dash.ogg");
+	assist->runAction(MoveTo::create(kAssistTime, assist->_assistLandPos));
+	assist->schedule(schedule_selector(CharacterBase::assistTick), 0.05f);
+}
+
+void CharacterBase::assistTick(float dt)
+{
+	if (_state == State::DEAD)
+	{
+		unschedule(schedule_selector(CharacterBase::assistTick));
+		return;
+	}
+	_assistTime += dt;
+
+	if (_assistPhase == 0) // turun
+	{
+		if (_assistTime < kAssistTime)
+			return;
+		stopAllActions();
+		setPosition(_assistLandPos);
+		_isInvincible = false;
+		_state = State::WALK; // supaya idle() benar-benar jalan
+		idle();
+		const ABType types[] = {SKILL1, SKILL2, SKILL3, OUGIS1, OUGIS2};
+		attack(types[_assistSkillNo - 1]);
+		_assistBuffLimit = _attackRangeY > 0 ? std::min(_attackRangeY + 1.5f, 30.0f) : 6.0f;
+		_assistPhase = 1;
+		_assistTime = 0.0f;
+	}
+	else if (_assistPhase == 1) // skill berjalan
+	{
+		if (_state == State::SATTACK || _state == State::OATTACK || _state == State::O2ATTACK)
+		{
+			_assistStarted = true;
+			if (_assistTime > 20.0f)
+				assistLeave();
+		}
+		else if (_assistStarted && (_skillChangeBuffValue || _skillUPBuffValue))
+		{
+			_assistPhase = 2; // jurus Buff: pakai AI sampai Buff habis
+			_assistTime = 0.0f;
+			doAI();
+		}
+		else if (_assistStarted || _assistTime > 1.0f)
+			assistLeave();
+	}
+	else if (!(_skillChangeBuffValue || _skillUPBuffValue) || _assistTime > _assistBuffLimit)
+		assistLeave();
+}
+
+void CharacterBase::assistLeave()
+{
+	unschedule(schedule_selector(CharacterBase::assistTick));
+	unschedule(schedule_selector(CharacterBase::setAI));
+	_isAI = false;
+	_isInvincible = true;
+	stopAllActions();
+	auto self = static_cast<Hero *>(this);
+	runAction(newSequence(MoveBy::create(kAssistTime, Vec2(0, kAssistHeight)),
+						  CallFunc::create([self]() { self->dealloc(); })));
 }

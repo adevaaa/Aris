@@ -274,6 +274,23 @@ public:
 			_xmlExtraArrays[xi] = arr;
 		}
 
+		_xmlSkillData.clear();
+		for (int n = 1; n <= 20 && 7 + n < (int)animationArray->count(); ++n)
+		{
+			CCArray *act = (CCArray *)(animationArray->objectAtIndex(7 + n));
+			if (!act || act->count() < 1)
+				continue;
+			CCArray *data = (CCArray *)(act->objectAtIndex(0));
+			if (!data || data->count() == 0)
+				continue;
+			string type;
+			uint32_t value = 0, cd = 0;
+			int rangeX = 0, rangeY = 0, cp = 0;
+			readData(data, type, value, rangeX, rangeY, cd, cp);
+			if (!type.empty())
+				_xmlSkillData[n] = {type, value, rangeX, rangeY};
+		}
+
 		_isArmored = false;
 		if (AiCompat::formName(name) == HeroEnum::Kiba)
 		{

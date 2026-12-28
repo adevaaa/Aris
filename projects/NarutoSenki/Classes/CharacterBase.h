@@ -452,6 +452,26 @@ public:
 	// Action XML yang tidak punya array bernama: indeks 13,14 (skill06/07) dan 20.. (skill13..skill20).
 	// Diisi Hero::setID, dipakai self:setAction(...) di LuaAI. Key = indeks action di XML.
 	std::unordered_map<int, CCArray*> _xmlExtraArrays;
+	// <data> aksi skill01..skill20, diisi Hero::setID, dipakai setContinue.
+	struct XmlSkillData { string type; uint32_t value; int rangeX; int rangeY; };
+	std::unordered_map<int, XmlSkillData> _xmlSkillData;
+
+	// <e type="setContinue">skill06</e>: hanya lompat jika level >= 6
+	void setContinue(const string &target);
+	// <e type="setSpawn">Minato,01</e>
+	void setSpawn(const string &arg);
+	void assistTick(float dt);
+	void assistLeave();
+	int _assistPhase = 0;
+	int _assistSkillNo = 1;
+	float _assistTime = 0.0f;
+	float _assistBuffLimit = 6.0f;
+	bool _assistStarted = false;
+	Vec2 _assistLandPos;
+	// <e type="setZoomIn">20</e> / <e type="setZoomOut">20</e>
+	void setZoomIn(int percent) { if (percent > 0) _zoomTarget += percent / 50.0f; }
+	void setZoomOut(int percent) { if (percent > 0) _zoomTarget -= percent / 50.0f; }
+	float _zoomTarget = 1.0f;
 
 
 	virtual void		dealloc();
