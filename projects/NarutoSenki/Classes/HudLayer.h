@@ -36,6 +36,7 @@ struct ReportData
 	bool isDisplay = false;
 };
 
+class CharacterBase;
 class HudLayer : public Layer
 {
 public:
