@@ -95,6 +95,9 @@ public:
 	void initEffects();
 
 	void updateViewPoint(float dt);
+	// kamera saja (ketuk ikon di papan skor), kontrol tetap di currentPlayer
+	CharacterBase *viewChar = nullptr;
+	void setViewChar(CharacterBase *c);
 	void updateGameTime(float dt);
 
 	Hero *addHero(const HeroData &data, int charId);

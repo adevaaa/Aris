@@ -4,6 +4,7 @@
 #include "HPBar.h"
 #include "MyUtils/CCShake.h"
 #include "UI/ModeMenuLayer.hpp"
+#include "UI/ScoreBoardLayer.hpp"
 #include "Systems/AiCompat.hpp"
 #include "CCLuaEngine.h"
 #include <algorithm>
@@ -327,28 +328,27 @@ void HudLayer::initHeroInterface()
 	AkaLabel = CCLabelBMFont::create("0", Fonts::Red);
 	AkaLabel->setScale(0.35f);
 
-	if (getGameLayer()->playerGroup == Group::Konoha)
-	{
-		KonoLabel->setAnchorPoint(Vec2(1, 1));
-		AkaLabel->setAnchorPoint(Vec2(0, 1));
-		KonoLabel->setPosition(Vec2(winWidth - 42, winHeight - 46));
-		AkaLabel->setPosition(Vec2(winWidth - 32, winHeight - 46));
-	}
-	else
-	{
-		AkaLabel->setAnchorPoint(Vec2(1, 1));
-		KonoLabel->setAnchorPoint(Vec2(0, 1));
-		AkaLabel->setPosition(Vec2(winWidth - 42, winHeight - 46));
-		KonoLabel->setPosition(Vec2(winWidth - 32, winHeight - 46));
-	}
+	// skor tim di tengah atas; tim pemain di kiri
+	const bool konohaLeft = getGameLayer()->playerGroup == Group::Konoha;
+	auto leftLabel = konohaLeft ? KonoLabel : AkaLabel;
+	auto rightLabel = konohaLeft ? AkaLabel : KonoLabel;
+	leftLabel->setAnchorPoint(Vec2(1, 1));
+	rightLabel->setAnchorPoint(Vec2(0, 1));
+	leftLabel->setPosition(Vec2(winWidth / 2 - 14, winHeight - 4));
+	rightLabel->setPosition(Vec2(winWidth / 2 + 14, winHeight - 4));
 
 	addChild(KonoLabel, 5000);
 	addChild(AkaLabel, 5000);
-	auto hengLabel = CCLabelBMFont::create(":", Fonts::Default);
-	hengLabel->setScale(0.5f);
-	hengLabel->setAnchorPoint(Vec2(0.5f, 1));
-	hengLabel->setPosition(Vec2(winWidth - 37, KonoLabel->getPositionY() + 2));
-	addChild(hengLabel, 5000);
+	auto vsLabel = CCLabelBMFont::create("vs", Fonts::Default);
+	vsLabel->setScale(0.3f);
+	vsLabel->setAnchorPoint(Vec2(0.5f, 1));
+	vsLabel->setPosition(Vec2(winWidth / 2, winHeight - 6));
+	addChild(vsLabel, 5000);
+
+	// area ketuk dilebarkan karena angka bisa memanjang
+	const CCRect tapRect(winWidth / 2 - 60, winHeight - 32, 120, 32);
+	if (auto tap = ScoreTapArea::create(tapRect, [this]() { onScoreBoardClick(); }))
+		addChild(tap, 5000);
 
 	if (modMenuConfig().enabled)
 	// Tombol Mode Menu (Img/ModeMenu.png / Img/ModMenu.png) di bawah skor total kill Konoha : Akatsuki, bisa digeser.
@@ -2146,4 +2146,25 @@ void HudLayer::applyNoCD(int idx, bool on)
 	// buang cooldown yang sedang berjalan (skill01-03 & item)
 	if (idx != 3 && idx != 4 && buttons[idx])
 		buttons[idx]->reset();
+}
+
+void HudLayer::onScoreBoardClick()
+{
+	if (_scoreBoardLayer)
+	{
+		closeScoreBoard();
+		return;
+	}
+	_scoreBoardLayer = ScoreBoardLayer::create(this);
+	if (_scoreBoardLayer)
+		addChild(_scoreBoardLayer, 20000);
+}
+
+void HudLayer::closeScoreBoard()
+{
+	if (!_scoreBoardLayer)
+		return;
+	auto layer = _scoreBoardLayer;
+	_scoreBoardLayer = nullptr;
+	layer->removeFromParent();
 }

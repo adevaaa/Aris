@@ -458,14 +458,27 @@ void GameLayer::updateGameTime(float dt)
 	setTotalTime(newTime);
 }
 
+void GameLayer::setViewChar(CharacterBase *c)
+{
+	viewChar = (c == currentPlayer) ? nullptr : c;
+}
+
 void GameLayer::updateViewPoint(float dt)
 {
 	if (!currentPlayer)
 		return;
+	// karakter yang dilihat bisa sudah dihapus: pastikan masih ada
+	if (viewChar && std::find(_CharacterArray.begin(), _CharacterArray.end(), viewChar) == _CharacterArray.end())
+		viewChar = nullptr;
+
 	Vec2 playerPoint;
 	if (ougisChar)
 	{
 		playerPoint = ougisChar->getPosition();
+	}
+	else if (viewChar)
+	{
+		playerPoint = viewChar->getPosition();
 	}
 	else if (controlChar)
 	{
@@ -477,7 +490,7 @@ void GameLayer::updateViewPoint(float dt)
 	}
 
 	// zoom kamera dari setZoomIn / setZoomOut milik karakter yang diikuti kamera
-	CharacterBase *subject = controlChar ? controlChar : static_cast<CharacterBase *>(currentPlayer);
+	CharacterBase *subject = viewChar ? viewChar : controlChar ? controlChar : static_cast<CharacterBase *>(currentPlayer);
 	float target = 1.0f;
 	for (auto c : _CharacterArray)
 	{

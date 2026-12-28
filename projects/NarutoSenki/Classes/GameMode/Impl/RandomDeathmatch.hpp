@@ -141,6 +141,8 @@ public:
 			newChar->setEXP(c->getEXP());
 			newChar->setLV(c->getLV());
 			newChar->setKillNum(c->getKillNum());
+			if (getGameLayer()->viewChar == c)
+				getGameLayer()->viewChar = newChar;
 			newChar->setWalkSpeed(224);
 			newChar->setGearArray(c->getGearArray());
 			newChar->changeHPbar();

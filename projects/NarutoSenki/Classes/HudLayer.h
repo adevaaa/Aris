@@ -182,12 +182,17 @@ public:
 
 	CREATE_FUNC(HudLayer);
 
+	// papan skor (ketuk angka skor tim)
+	void onScoreBoardClick();
+	void closeScoreBoard();
+
 private:
 	void onEnter();
 	void onExit();
 
 	bool _isInitPlayerHud = false;
 	Layer *_modeMenuLayer = nullptr;
+	Layer *_scoreBoardLayer = nullptr;
 	float _idleTime = 0;
 	bool _joyHeld = false;
 	bool _atkHeld = false;
