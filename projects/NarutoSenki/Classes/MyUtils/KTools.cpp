@@ -576,8 +576,8 @@ void KTools::saveSQLite(const char *table, const char *relatedColumn, const char
 
 int KTools::readWinNumFromSQL(const char *heroName)
 {
-	auto winNum = readSQLite("CharRecord", "name", heroName, "column1").c_str();
-	return to_int(winNum);
+	const string winNum = readSQLite("CharRecord", "name", heroName, "column1");
+	return to_int(winNum.c_str());
 }
 
 int KTools::readCoinFromSQL()
@@ -588,8 +588,10 @@ int KTools::readCoinFromSQL()
 
 const char *KTools::readRecordTimeFromSQL(const char *heroName)
 {
-	auto recordTime = readSQLite("CharRecord", "name", heroName, "column3").c_str();
-	return recordTime;
+	// static: teksnya harus tetap ada setelah fungsi selesai (dibaca oleh Lua)
+	static string recordTime;
+	recordTime = readSQLite("CharRecord", "name", heroName, "column3");
+	return recordTime.c_str();
 }
 
 string KTools::encodeData(string data)

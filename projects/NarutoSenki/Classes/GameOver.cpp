@@ -5,6 +5,7 @@
 #include "Systems/AiCompat.hpp"
 #include "Systems/GameOverConfig.hpp"
 #include "Systems/SwapState.hpp"
+#include "Systems/WinLoseRecord.hpp"
 
 GameOver::GameOver()
 {
@@ -385,6 +386,7 @@ void GameOver::listResult()
 			if (SwapState::contains(currPlayer->getName())) // nama di #Swap: catatan sendiri
 				recordStr = currPlayer->getName();
 			resultChar = recordStr.c_str();
+			WinLoseRecord::add(resultChar, _isWin);
 
 			if (_isWin)
 			{
