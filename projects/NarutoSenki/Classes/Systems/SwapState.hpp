@@ -87,6 +87,7 @@ public:
 		lua_register(L, "swapNext", luaNext);
 		lua_register(L, "swapApply", luaApply);
 		lua_register(L, "assetFrame", luaAssetFrame); // dipakai SkillLayer.lua
+		lua_register(L, "gameString", luaGameString);
 	}
 
 private:
@@ -119,6 +120,15 @@ private:
 		const std::string key = luaL_checkstring(L, 1);
 		const std::string frame = AiCompat::isNullAsset(key) ? std::string() : AiCompat::assetFrame(key);
 		lua_pushstring(L, frame.c_str());
+		return 1;
+	}
+
+	// gameString("Asuma_1") -> teks dari Config/strings.xml; "" jika tidak ada
+	static int luaGameString(lua_State *L)
+	{
+		const char *key = luaL_checkstring(L, 1);
+		auto strings = CCDictionary::createWithContentsOfFile("Config/strings.xml");
+		lua_pushstring(L, strings ? strings->valueForKey(key)->getCString() : "");
 		return 1;
 	}
 
