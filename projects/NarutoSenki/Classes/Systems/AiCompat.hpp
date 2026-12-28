@@ -516,10 +516,22 @@ public:
 		return asset(key).frame + ".png";
 	}
 
+	// "<Nama>_CutIn = Null" (juga _half / _avator): karakter ini tidak punya gambarnya.
+	// Baris tanpa nama ("_CutIn = Null") hanya penanda: semua gambar yang tidak ada sudah otomatis dilewati.
+	static bool isNullAsset(const std::string &key)
+	{
+		ensureLoaded();
+		auto &map = rawAssetMap();
+		auto it = map.find(key);
+		return it != map.end() && lower(it->second.src) == "null";
+	}
+
 	// Buat sprite dari kunci aset: frame sumber + skala sudah dipasang. `offset` (opsional) diisi geseran yang
 	// harus ditambahkan pemanggil ke posisi akhir sprite. Mengembalikan nullptr jika frame tidak ada.
 	static Sprite *createAssetSprite(const std::string &key, Vec2 *offset = nullptr)
 	{
+		if (isNullAsset(key))
+			return nullptr;
 		AssetInfo info = asset(key);
 		auto cache = SpriteFrameCache::sharedSpriteFrameCache();
 		std::string name = info.frame + ".png";

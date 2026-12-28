@@ -20,20 +20,35 @@ static void showErrorToast(const string &title, const string &message)
 	static const int kToastTag = 0x7E5701;
 	scene->removeChildByTag(kToastTag);
 
-	const float width = winSize.width * 0.7f;
-	auto titleLabel = CCLabelTTF::create(title.c_str(), FONT_NAME, 14);
-	titleLabel->setColor(ccc3(255, 107, 107));
+	// Gaya dialog: kotak hitam bertepi putih, judul di kiri atas, garis pemisah, lalu pesan
+	const float width = winSize.width * 0.4f;
+	auto titleLabel = CCLabelTTF::create(title.c_str(), FONT_NAME, 11);
+	titleLabel->setColor(ccc3(255, 255, 255));
 	// lebar tetap, tinggi 0: path yang panjang turun baris
-	auto textLabel = CCLabelTTF::create(message.c_str(), FONT_NAME, 11, CCSizeMake(width - 16, 0), kCCTextAlignmentCenter);
+	auto textLabel = CCLabelTTF::create(message.c_str(), FONT_NAME, 9, CCSizeMake(width - 16, 0), kCCTextAlignmentCenter);
 
-	const float titleH = titleLabel->getContentSize().height;
-	const float textH = textLabel->getContentSize().height;
-	const float height = titleH + textH + 24;
+	const float titleH = titleLabel->getContentSize().height + 8;
+	const float textH = textLabel->getContentSize().height + 12;
+	const float height = titleH + textH;
 
-	auto box = CCLayerColor::create(ccc4(0, 0, 0, 204), width, height);
-	box->setPosition(Vec2((winSize.width - width) / 2, winSize.height * 0.72f - height / 2));
-	titleLabel->setPosition(Vec2(width / 2, height - 8 - titleH / 2));
-	textLabel->setPosition(Vec2(width / 2, 8 + textH / 2));
+	auto box = CCLayerColor::create(ccc4(0, 0, 0, 255), width, height);
+	box->setPosition(Vec2((winSize.width - width) / 2, (winSize.height - height) / 2));
+
+	auto addLine = [&box](float x, float y, float w, float h, const ccColor4B &color) {
+		auto line = CCLayerColor::create(color, w, h);
+		line->setPosition(Vec2(x, y));
+		box->addChild(line);
+	};
+	const ccColor4B white = ccc4(255, 255, 255, 255);
+	addLine(0, 0, width, 1, white);			 // bawah
+	addLine(0, height - 1, width, 1, white); // atas
+	addLine(0, 0, 1, height, white);		 // kiri
+	addLine(width - 1, 0, 1, height, white); // kanan
+	addLine(1, textH, width - 2, 1, ccc4(90, 90, 90, 255)); // pemisah judul
+
+	titleLabel->setAnchorPoint(Vec2(0, 0.5f));
+	titleLabel->setPosition(Vec2(8, textH + titleH / 2));
+	textLabel->setPosition(Vec2(width / 2, textH / 2));
 	box->addChild(titleLabel);
 	box->addChild(textLabel);
 	box->runAction(Sequence::create(DelayTime::create(1.0f), CCRemoveSelf::create(), nullptr));

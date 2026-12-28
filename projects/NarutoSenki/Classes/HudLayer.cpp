@@ -204,17 +204,22 @@ void HudLayer::JoyStickUpdate(Vec2 direction)
 	getGameLayer()->JoyStickUpdate(direction);
 }
 
+// Avatar tidak ada / Null: sprite kosong berukuran tetap, supaya tombol gear tetap bisa ditekan
+static Sprite *createEmptyAvator()
+{
+	Sprite *empty = Sprite::create();
+	empty->setContentSize(Size(64, 64));
+	return empty;
+}
+
 void HudLayer::initGearButton(const string &charName)
 {
 	// #Assets: <Nama>_avator boleh dialias / digeser / diskala
 	Vec2 avatorOffset = Vec2(0, 0);
 	Sprite *avatorSprite = AiCompat::createAssetSprite(charName + "_avator", &avatorOffset);
-	gearMenuSprite = avatorSprite ? MenuItemSprite::create(avatorSprite, nullptr, nullptr, this, menu_selector(HudLayer::gearButtonClick)) : nullptr;
-	if (gearMenuSprite == nullptr)
-	{
-		CCLOGERROR("Not found %s avator sprite", charName.c_str());
-		return;
-	}
+	if (!avatorSprite)
+		avatorSprite = createEmptyAvator();
+	gearMenuSprite = MenuItemSprite::create(avatorSprite, nullptr, nullptr, this, menu_selector(HudLayer::gearButtonClick));
 
 	if (gearMenu)
 		gearMenu->removeFromParent();
@@ -1612,21 +1617,21 @@ void HudLayer::setOugis(const string &name, Group group)
 		// #Assets: <Nama>_CutIn boleh dialias / digeser / diskala
 		Vec2 cutOffset = Vec2(0, 0);
 		Sprite *CutIn = AiCompat::createAssetSprite(format("{}_CutIn", name), &cutOffset);
-		if (!CutIn)
-			CutIn = Sprite::createWithSpriteFrameName(format("{}_CutIn.png", name).c_str());
-		if (isKonohaGroup)
+		// Gambar tidak ada / Null: ougis tetap jalan tanpa gambar karakter
+		if (CutIn && isKonohaGroup)
 		{
 			CutIn->setAnchorPoint(Vec2(0, 0));
 			CutIn->setPosition(Vec2(-200 + cutOffset.x, 10 + cutOffset.y));
 			CutIn->runAction(MoveTo::create(0.3f, Vec2(0 + cutOffset.x, 10 + cutOffset.y)));
 		}
-		else
+		else if (CutIn)
 		{
 			CutIn->setAnchorPoint(Vec2(1, 0));
 			CutIn->setPosition(Vec2(winSize.width + 200 + cutOffset.x, winSize.height / 2 + 10 - CutBg->getContentSize().height / 2 + cutOffset.y));
 			CutIn->runAction(MoveTo::create(0.3f, Vec2(winSize.width + cutOffset.x, winSize.height / 2 + 10 - CutBg->getContentSize().height / 2 + cutOffset.y)));
 		}
-		ougisLayer->addChild(CutIn);
+		if (CutIn)
+			ougisLayer->addChild(CutIn);
 
 		Sprite *CutLineDown = Sprite::createWithSpriteFrameName("CutLineDown.png");
 		if (isKonohaGroup)
@@ -1702,10 +1707,13 @@ void HudLayer::updateSkillButtons()
 	// update avator
 	Vec2 avatorOffset = Vec2(0, 0);
 	auto avator = AiCompat::createAssetSprite(charName + "_avator", &avatorOffset);
-	if (avator)
+	const bool hasAvator = avator != nullptr;
+	if (!avator)
+		avator = createEmptyAvator(); // jangan tinggalkan avatar karakter sebelumnya
+	if (gearMenuSprite)
 	{
 		gearMenuSprite->setNormalImage(avator);
-		if (AiCompat::asset(charName + "_avator").aliased && gearMenu)
+		if ((!hasAvator || AiCompat::asset(charName + "_avator").aliased) && gearMenu)
 			gearMenu->setPosition(Vec2(avatorOffset.x, winSize.height - gearMenuSprite->getContentSize().height + avatorOffset.y));
 	}
 

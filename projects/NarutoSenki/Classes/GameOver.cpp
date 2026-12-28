@@ -121,11 +121,11 @@ void GameOver::listResult()
 		if (halfFile.empty() || !fileUtils->isFileExist(halfFile))
 			halfFile = fill(unitName);
 	}
-	if (!halfFile.empty() && fileUtils->isFileExist(halfFile))
+	if (!AiCompat::isNullAsset(format("{}_half", unitName)) && !halfFile.empty() && fileUtils->isFileExist(halfFile))
 		half = Sprite::create(halfFile.c_str());
 	if (!half)
 		half = AiCompat::createAssetSprite(format("{}_half", unitName), &halfOffset);
-	if (!half)
+	if (!half && !AiCompat::isNullAsset(format("{}_half", unitName)))
 		half = Sprite::createWithSpriteFrameName(format("{}_half.png", unitName).c_str());
 	if (half)
 	{
