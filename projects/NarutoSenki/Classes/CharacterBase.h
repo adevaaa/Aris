@@ -661,6 +661,8 @@ public:
 	uint32_t _modHpOldMax = 0;	   // max HP asli
 	int _modHpChoice = 0;		   // 0 = normal, -1 = GodMode, >0 = nilai HP
 	bool _modHpLock = true;
+	int getModTrueDmg(int idx);
+	uint32_t _modTrueDmg = 0;	   // bit 0 = nAttack, 1-5 = Skill1-5 True Damage (Team/Enemy)
 	uint32_t _modNoCD = 0;		   // bit 0-8 = Skill1-5, Item1-4 tanpa cooldown
 	uint32_t skillCDValue(uint32_t cd, int skillIdx);
 	void setHPValue(uint32_t var, bool isUpdateHpBar = true) {
@@ -758,7 +760,7 @@ protected:
 	bool notFindTowerHalf() { return !findEnemy2(Role::Tower); }
 	// AI extensions
 	void tryBuyGear(GearType gear1, GearType gear2, GearType gear3) {
-		if (getCoin() >= 500 && getGearArray().size() < 3 && !_isControlled && getGameLayer()->_enableGear)
+		if (getCoin() >= 500 && getGearArray().size() < 3 && !_isControlled && getGameLayer()->isGearEnabled(getGroup()))
 		{
 			// Beli gear pertama di daftar yang belum dimiliki (mis. sudah dibeli manual)
 			for (auto gear : {gear1, gear2, gear3})

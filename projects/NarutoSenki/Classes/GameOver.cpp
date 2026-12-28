@@ -319,7 +319,7 @@ void GameOver::listResult()
 	}
 
 	const char *imgSrc = nullptr;
-	bool isEnableSROrBetter = getGameLayer()->_isHardCoreGame && getGameLayer()->_isRandomChar && !getGameLayer()->_enableGear;
+	bool isEnableSROrBetter = getGameLayer()->_isHardCoreGame && getGameLayer()->_isRandomChar && !getGameLayer()->_enableGear && !getGameLayer()->_enableEnemyGear;
 
 	if (_isWin)
 	{

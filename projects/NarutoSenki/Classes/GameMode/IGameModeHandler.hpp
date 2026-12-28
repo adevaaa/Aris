@@ -48,6 +48,8 @@ struct GameData
 {
 	bool enableGear = true;
 	bool enableGuardian = true;
+	bool enableEnemyGear = true;
+	bool enableEnemyGuardian = true;
 	bool isHardCore = true;
 	bool isRandomChar = false;
 
@@ -115,8 +117,16 @@ public:
 
 	inline const GameData &getGameData() { return gd; }
 	// Dipanggil setelah init() mode, dari tombol di GameModeLayer
-	inline void setEnableGear(bool val) { gd.enableGear = val; }
-	inline void setEnableGuardian(bool val) { gd.enableGuardian = val; }
+	inline void setEnableGear(bool team, bool enemy)
+	{
+		gd.enableGear = team;
+		gd.enableEnemyGear = enemy;
+	}
+	inline void setEnableGuardian(bool team, bool enemy)
+	{
+		gd.enableGuardian = team;
+		gd.enableEnemyGuardian = enemy;
+	}
 	inline int getOldCheats() { return oldCheats; }
 	inline void setOldCheats(int val) { oldCheats = val; }
 	inline void resetCheats()

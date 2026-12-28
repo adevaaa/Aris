@@ -39,26 +39,27 @@ void HPBar::loseHP(float percent)
 {
 	if (getGameLayer()->_isHardCoreGame)
 	{
-		auto gardTower = getGameLayer()->playerGroup == Group::Konoha
-							 ? TowerEnum::AkatsukiCenter
-							 : TowerEnum::KonohaCenter;
-		if (_delegate->getName() == gardTower)
+		auto layer = getGameLayer();
+		const Group mine = layer->playerGroup;
+		const Group enemy = mine == Group::Konoha ? Group::Akatsuki : Group::Konoha;
+		const bool isMyCenter = _delegate->getName() == GameLayer::getCenterTower(mine);
+		const bool isEnemyCenter = _delegate->getName() == GameLayer::getCenterTower(enemy);
+
+		if (percent <= 0.8)
 		{
-			if (getGameLayer()->_enableGuardian && not getGameLayer()->_hasSpawnedGuardian && percent <= 0.8)
-			{
-				getGameLayer()->initGard();
-			}
+			if (isMyCenter && layer->_enableGuardian && not layer->_hasSpawnedGuardian)
+				layer->initGard(mine);
+			else if (isEnemyCenter && layer->_enableEnemyGuardian && not layer->_hasSpawnedEnemyGuardian)
+				layer->initGard(enemy);
 		}
 
-		if (getGameLayer()->_hasSpawnedGuardian)
+		if (layer->_hasSpawnedGuardian || layer->_hasSpawnedEnemyGuardian)
 		{
 			auto _slayer = _delegate->_slayer;
 			if (_slayer)
 			{
-				if (_delegate->getName() == gardTower)
-					_slayer->isHurtingTower = true;
-				else
-					_slayer->isHurtingTower = false;
+				_slayer->isHurtingTower = (isMyCenter && layer->_hasSpawnedGuardian) ||
+										  (isEnemyCenter && layer->_hasSpawnedEnemyGuardian);
 			}
 		}
 	}

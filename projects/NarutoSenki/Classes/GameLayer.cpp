@@ -27,6 +27,7 @@ GameLayer::GameLayer()
 	_isShacking = false;
 	_isSurrender = false;
 	_hasSpawnedGuardian = false;
+	_hasSpawnedEnemyGuardian = false;
 
 	_isStarted = false;
 	_isExiting = false;
@@ -36,6 +37,8 @@ GameLayer::GameLayer()
 
 	_enableGear = true;
 	_enableGuardian = true;
+	_enableEnemyGear = true;
+	_enableEnemyGuardian = true;
 	_isOugis2Game = false;
 	_isHardCoreGame = false;
 	_isRandomChar = false;
@@ -68,6 +71,8 @@ bool GameLayer::init()
 	const auto &gd = getGameModeHandler()->gd;
 	_enableGear = gd.enableGear;
 	_enableGuardian = gd.enableGuardian;
+	_enableEnemyGear = gd.enableEnemyGear;
+	_enableEnemyGuardian = gd.enableEnemyGuardian;
 	_isHardCoreGame = gd.isHardCore;
 	_isRandomChar = gd.isRandomChar;
 	is4V4Mode = gd.use4v4SpawnLayout;
@@ -134,14 +139,13 @@ void GameLayer::initTileMap()
 	addChild(currentMap, kMapOrder);
 }
 
-void GameLayer::initGard()
+void GameLayer::initGard(Group guardianGroup)
 {
 	// Hanya ada satu Guardian: Juubi
 	auto guardianName = GuardianEnum::Juubi;
-	auto guardianGroup = playerGroup == Group::Konoha ? Group::Akatsuki : Group::Konoha;
 	auto guardian = Provider::create(guardianName, Role::Com, guardianGroup);
 
-	if (playerGroup == Group::Konoha)
+	if (guardianGroup == Group::Akatsuki)
 	{
 		guardian->setPosition(Vec2(2800, 80));
 		guardian->setSpawnPoint(Vec2(2800, 80));
@@ -164,9 +168,12 @@ void GameLayer::initGard()
 	guardian->doAI();
 
 	_CharacterArray.push_back(guardian);
-	_hudLayer->addMapIcon();
+	_hudLayer->addMapIcon(guardian);
 
-	_hasSpawnedGuardian = true;
+	if (guardianGroup == playerGroup)
+		_hasSpawnedGuardian = true;
+	else
+		_hasSpawnedEnemyGuardian = true;
 }
 
 void GameLayer::initHeros()

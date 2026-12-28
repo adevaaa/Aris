@@ -129,7 +129,7 @@ public:
 
 	bool _isAllButtonLocked;
 
-	void addMapIcon();
+	void addMapIcon(CharacterBase *guardian);
 
 	void costCKR(uint32_t value, bool isCKR2);
 	void setCoin(const char *value);

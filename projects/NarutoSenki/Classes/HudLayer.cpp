@@ -617,21 +617,14 @@ void HudLayer::initHeroInterface()
 	_isInitPlayerHud = true;
 }
 
-void HudLayer::addMapIcon()
+void HudLayer::addMapIcon(CharacterBase *guardian)
 {
-	for (auto player : getGameLayer()->_CharacterArray)
-	{
-		if (player->isGuardian())
-		{
-			MiniIcon *mi;
-			const char *path = "guardian_icon.png";
-			mi = MiniIcon::create(path, true);
-			mi->_delegate = miniLayer;
-			miniLayer->addChild(mi);
-			mi->updatePosition(player->getSpawnPoint());
-			mi->setCharId(player->getCharId());
-		}
-	}
+	// Hanya Guardian yang baru muncul, supaya ikon tidak dobel
+	auto mi = MiniIcon::create("guardian_icon.png", true);
+	mi->_delegate = miniLayer;
+	miniLayer->addChild(mi);
+	mi->updatePosition(guardian->getSpawnPoint());
+	mi->setCharId(guardian->getCharId());
 }
 
 void HudLayer::updateGears()
@@ -1710,13 +1703,17 @@ void HudLayer::updateSkillButtons()
 	// update avator
 	Vec2 avatorOffset = Vec2(0, 0);
 	auto avator = AiCompat::createAssetSprite(charName + "_avator", &avatorOffset);
-	const bool hasAvator = avator != nullptr;
+	// RockLee tanpa gambar avatar sendiri memakai avatar Lee (kecuali diset "RockLee_avator = Null").
+	if (!avator && player->formName() == HeroEnum::RockLee && !AiCompat::isNullAsset(charName + "_avator"))
+		avator = AiCompat::createAssetSprite("Lee_avator", &avatorOffset);
 	if (!avator)
 		avator = createEmptyAvator(); // jangan tinggalkan avatar karakter sebelumnya
 	if (gearMenuSprite)
 	{
 		gearMenuSprite->setNormalImage(avator);
-		if ((!hasAvator || AiCompat::asset(charName + "_avator").aliased) && gearMenu)
+		// Tinggi avatar tiap karakter berbeda: posisi harus selalu dihitung ulang. Kalau tidak,
+		// balik dari RockLee ke Lee memakai posisi avatar kosong dan gambarnya keluar layar.
+		if (gearMenu)
 			gearMenu->setPosition(Vec2(avatorOffset.x, winSize.height - gearMenuSprite->getContentSize().height + avatorOffset.y));
 	}
 

@@ -4284,6 +4284,7 @@ void CharacterBase::doLuaTransform(float dt)
 	newChar->_modHpChoice = _modHpChoice;
 	newChar->_modHpLock = _modHpLock;
 	newChar->_modNoCD = _modNoCD;
+	newChar->_modTrueDmg = _modTrueDmg;
 
 	// efek gear
 	newChar->_isCanGear00 = _isCanGear00;
@@ -4362,6 +4363,13 @@ float CharacterBase::getHpPercent()
 	return percent;
 }
 
+// Bonus True Damage dari Mod Menu: Player memakai s_trueDmg, Team/Enemy memakai pilihan per karakter.
+int CharacterBase::getModTrueDmg(int idx)
+{
+	const bool on = isPlayer() ? HudLayer::s_trueDmg[idx] : (_modTrueDmg & (1 << idx)) != 0;
+	return on ? 10000 : 0;
+}
+
 void CharacterBase::attack(ABType type)
 {
 	// AiCompat.lua (#Clone): lock / unlock / Skills = Lock
@@ -4377,7 +4385,7 @@ void CharacterBase::attack(ABType type)
 	switch (type)
 	{
 	case NAttack:
-		_attackValue = getNAttackValue() + (isPlayer() && HudLayer::s_trueDmg[0] ? 10000 : 0);
+		_attackValue = getNAttackValue() + getModTrueDmg(0);
 		_attackType = _nAttackType;
 		_attackRangeX = _nAttackRangeX;
 		_attackRangeY = _nAttackRangeY;
@@ -4390,7 +4398,7 @@ void CharacterBase::attack(ABType type)
 				getGameLayer()->getHudLayer()->skill1Button->click();
 		}
 
-		_attackValue = getSAttackValue1() + (isPlayer() && HudLayer::s_trueDmg[1] ? 10000 : 0);
+		_attackValue = getSAttackValue1() + getModTrueDmg(1);
 		_attackType = _sAttackType1;
 		_attackRangeX = _sAttackRangeX1;
 		_attackRangeY = _sAttackRangeY1;
@@ -4403,7 +4411,7 @@ void CharacterBase::attack(ABType type)
 				getGameLayer()->getHudLayer()->skill2Button->click();
 		}
 
-		_attackValue = getSAttackValue2() + (isPlayer() && HudLayer::s_trueDmg[2] ? 10000 : 0);
+		_attackValue = getSAttackValue2() + getModTrueDmg(2);
 		_attackType = _sAttackType2;
 		_attackRangeX = _sAttackRangeX2;
 		_attackRangeY = _sAttackRangeY2;
@@ -4416,7 +4424,7 @@ void CharacterBase::attack(ABType type)
 				getGameLayer()->getHudLayer()->skill3Button->click();
 		}
 
-		_attackValue = getSAttackValue3() + (isPlayer() && HudLayer::s_trueDmg[3] ? 10000 : 0);
+		_attackValue = getSAttackValue3() + getModTrueDmg(3);
 		_attackType = _sAttackType3;
 		_attackRangeX = _sAttackRangeX3;
 		_attackRangeY = _sAttackRangeY3;
@@ -4444,7 +4452,7 @@ void CharacterBase::attack(ABType type)
 				getGameLayer()->setCKRLose(false);
 		}
 
-		_attackValue = getSAttackValue4() + (isPlayer() && HudLayer::s_trueDmg[4] ? 10000 : 0);
+		_attackValue = getSAttackValue4() + getModTrueDmg(4);
 		_attackType = _sAttackType4;
 		_attackRangeX = _sAttackRangeX4;
 		_attackRangeY = _sAttackRangeY4;
@@ -4472,7 +4480,7 @@ void CharacterBase::attack(ABType type)
 				getGameLayer()->setCKRLose(true);
 		}
 
-		_attackValue = getSAttackValue5() + (isPlayer() && HudLayer::s_trueDmg[5] ? 10000 : 0);
+		_attackValue = getSAttackValue5() + getModTrueDmg(5);
 		_attackType = _sAttackType5;
 		_attackRangeX = _sAttackRangeX5;
 		_attackRangeY = _sAttackRangeY5;
@@ -5554,7 +5562,8 @@ CharacterBase::findTargetEnemyBy(const vector<T *> &list, bool isTowerDected)
 			target->_isVisable && !target->_isInvincible)
 		{
 			// float gardZone
-			bool found = getGameLayer()->playerGroup == Group::Konoha
+			// Zona jaga mengikuti kelompok Guardian itu sendiri
+			bool found = getGroup() == Group::Akatsuki
 							 ? target->getPositionX() >= 81 * 32
 							 : target->getPositionX() <= 14 * 32;
 			if (found)

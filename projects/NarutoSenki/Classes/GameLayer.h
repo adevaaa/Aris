@@ -59,7 +59,8 @@ public:
 	int aEXPBound;
 
 	bool _isAttackButtonRelease;
-	bool _hasSpawnedGuardian;
+	bool _hasSpawnedGuardian;	  // Guardian tim pemain
+	bool _hasSpawnedEnemyGuardian; // Guardian musuh
 	// int _guardianNum;
 	vector<Flog *> _KonohaFlogArray;
 	vector<Flog *> _AkatsukiFlogArray;
@@ -91,7 +92,7 @@ public:
 	void initHeros();
 	void initFlogs();
 	void initTower();
-	void initGard();
+	void initGard(Group group);
 	void initEffects();
 
 	void updateViewPoint(float dt);
@@ -142,6 +143,10 @@ public:
 
 	bool _enableGear;
 	bool _enableGuardian;
+	// _enableGear / _enableGuardian = tim pemain, Enemy = musuh
+	bool _enableEnemyGear;
+	bool _enableEnemyGuardian;
+	bool isGearEnabled(Group group) const { return group == playerGroup ? _enableGear : _enableEnemyGear; }
 	bool _isOugis2Game;
 	bool _isHardCoreGame;
 	bool _isRandomChar;
@@ -150,9 +155,9 @@ public:
 	bool _isStarted;
 	bool _isExiting;
 
-	const char *getGuardianGroup()
+	static const char *getCenterTower(Group group)
 	{
-		return playerGroup == Group::Konoha ? TowerEnum::AkatsukiCenter : TowerEnum::KonohaCenter;
+		return group == Group::Konoha ? TowerEnum::KonohaCenter : TowerEnum::AkatsukiCenter;
 	}
 
 	bool _isGear;

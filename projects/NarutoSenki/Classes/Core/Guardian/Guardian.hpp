@@ -40,7 +40,7 @@ class Guardian : public Hero
 			if (isFreeState())
 			{
 				bool isTurn = false;
-				auto gardTower = getGameLayer()->getGuardianGroup();
+				auto gardTower = GameLayer::getCenterTower(getGroup());
 
 				for (auto targetTower : getGameLayer()->_TowerArray)
 				{

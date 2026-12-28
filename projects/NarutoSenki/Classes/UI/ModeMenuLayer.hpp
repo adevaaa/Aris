@@ -27,6 +27,7 @@ struct ModMenuConfig
 	ccColor3B headerColor = ccc3(255, 160, 50), onColor = ccc3(255, 255, 255), offColor = ccc3(128, 128, 128);
 	std::string titleCoins = "Coins", titleAI = "AI", titleHp = "HP", titleCD = "Cooldown";
 	std::string titleTd = "True Damage";
+	std::string titleTdTeam = "TD Team", titleTdEnemy = "TD Enemy";
 	std::string titleAITeam = "AI Team", titleAIEnemy = "AI Enemy";
 	std::string titleCoinsTeam = "Coins Team", titleHpTeam = "HP Team", titleCDTeam = "CD Team";
 	std::string titleHpEnemy = "HP Enemy";
@@ -125,6 +126,8 @@ inline ModMenuConfig loadModMenuConfig()
 		lua_pop(L, 1);
 		readStr("titleCD", c.titleCD);
 		readStr("titleTd", c.titleTd);
+		readStr("titleTdTeam", c.titleTdTeam);
+		readStr("titleTdEnemy", c.titleTdEnemy);
 		readNum("panelScale", c.panelScale);
 		readNum("headerSize", c.headerSize);
 		readNum("optionSize", c.optionSize);
@@ -335,8 +338,8 @@ private:
 //
 //  Atas: [<] Player / Team / Enemy [>]  (halaman tanpa karakter dilewati, mis. Team di 1v1)
 //  - Player : baris Coins, AI, HP, Cooldown untuk pemain.
-//  - Team   : kolom Coins, AI, HP, Cooldown; tiap kolom memilih Team1.. lalu nilainya.
-//  - Enemy  : kolom AI Mode (Yes/No) dan HP (GodMode) untuk Enemy1..
+//  - Team   : kolom Coins, AI, HP, Cooldown, True Damage; tiap kolom memilih Team1.. lalu nilainya.
+//  - Enemy  : kolom AI Mode (Yes/No), HP (GodMode), dan True Damage untuk Enemy1..
 //  Putih = aktif, abu-abu = nonaktif. Yes/No selalu putih.
 // Header-only supaya tidak perlu mengubah file build.
 class ModeMenuLayer : public Layer
@@ -628,6 +631,8 @@ private:
 			return hero->_modHpChoice == v;
 		case GCD:
 			return (hero->_modNoCD & (1 << v)) != 0;
+		case GTd:
+			return (hero->_modTrueDmg & (1 << v)) != 0;
 		}
 		return false;
 	}
@@ -749,8 +754,11 @@ private:
 				else if (hero)
 					hero->_modNoCD ^= (1 << value);
 				break;
-			case GTd: // hanya halaman Player
-				HudLayer::s_trueDmg[value] = !active;
+			case GTd:
+				if (page == PPlayer)
+					HudLayer::s_trueDmg[value] = !active;
+				else if (hero)
+					hero->_modTrueDmg ^= (1 << value);
 				break;
 			}
 			rebuild();
@@ -802,9 +810,9 @@ private:
 
 		const string side = page == PTeam ? cfg.titleTeam : cfg.titleEnemy;
 		const int current = _target[page][GCoin];
-		addSelector(side + std::to_string(current + 1), kOnColor(), Vec2(midX, rowY(0.32f)), innerW * 0.6f, count > 1, [this, page, count](int step) {
+		addSelector(side + std::to_string(current + 1), kOnColor(), Vec2(midX, rowY(0.29f)), innerW * 0.6f, count > 1, [this, page, count](int step) {
 			const int next = (_target[page][GCoin] + step + count) % count;
-			for (int g = 0; g < 4; ++g)
+			for (int g = 0; g <= GTd; ++g)
 			{
 				_target[page][g] = next; // semua baris mengatur karakter yang sama
 				_val[page][g] = -1;
@@ -814,14 +822,14 @@ private:
 
 		vector<pair<string, Group>> rows;
 		if (page == PTeam)
-			rows = {{cfg.titleCoinsTeam, GCoin}, {cfg.titleAITeam, GAI}, {cfg.titleHpTeam, GHp}, {cfg.titleCDTeam, GCD}};
+			rows = {{cfg.titleCoinsTeam, GCoin}, {cfg.titleAITeam, GAI}, {cfg.titleHpTeam, GHp}, {cfg.titleCDTeam, GCD}, {cfg.titleTdTeam, GTd}};
 		else
-			rows = {{cfg.titleAIEnemy, GAI}, {cfg.titleHpEnemy, GHp}};
+			rows = {{cfg.titleAIEnemy, GAI}, {cfg.titleHpEnemy, GHp}, {cfg.titleTdEnemy, GTd}};
 
 		const float titleW = innerW * 0.36f;
 		for (size_t i = 0; i < rows.size(); ++i)
 		{
-			const float y = rowY(0.44f + 0.105f * i);
+			const float y = rowY(0.38f + 0.095f * i);
 			addText(" " + rows[i].first + " ", kHeaderFont, kHeaderSize, kHeaderColor(), Vec2(left + titleW / 2, y), titleW);
 			addValueSelector(rows[i].second, Vec2(left + titleW + (innerW - titleW) / 2, y), innerW - titleW);
 		}

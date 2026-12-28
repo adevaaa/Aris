@@ -380,8 +380,8 @@ void GameModeLayer::selectMode(GameMode mode)
 		handler->setOldCheats(Cheats);
 		handler->init();
 		// Pilihan di Options menimpa nilai bawaan mode
-		handler->setEnableGear(s_gearEnabled);
-		handler->setEnableGuardian(s_guardEnabled);
+		handler->setEnableGear(s_gearEnabled, s_gearEnabled);
+		handler->setEnableGuardian(s_guardEnabled, s_guardEnabled);
 	}
 }
 
@@ -415,8 +415,9 @@ int GameModeLayer::luaApply(lua_State *L)
 	auto handler = getGameModeHandler();
 	handler->setOldCheats(Cheats);
 	handler->init();
-	handler->setEnableGear(lua_toboolean(L, 1) != 0);
-	handler->setEnableGuardian(lua_toboolean(L, 2) != 0);
+	// (gear tim, guardian tim, gear musuh, guardian musuh)
+	handler->setEnableGear(lua_toboolean(L, 1) != 0, lua_toboolean(L, 3) != 0);
+	handler->setEnableGuardian(lua_toboolean(L, 2) != 0, lua_toboolean(L, 4) != 0);
 	return 0;
 }
 
