@@ -15,7 +15,7 @@ static bool s_guardEnabled = true; // Guardian (Juubi), default aktif seperti pe
 
 // Gaya teks sama dengan SelectLayer.lua: font njNaruto, putih, outline hitam (8 arah).
 static const char *kOptFont = "Fonts/njNaruto.ttf";
-static const float kOptSize = 24.0f;
+static const float kOptSize = 20.0f;
 static const ccColor3B kOptOn = ccc3(255, 255, 255);
 static const ccColor3B kOptOff = ccc3(128, 128, 128);
 
@@ -110,10 +110,10 @@ private:
 	void addRow(int i, const char *title, bool enabled, float y)
 	{
 		const float cx = winSize.width / 2;
-		addOutlinedText(this, title, Vec2(cx - 45, y));
+		addOutlinedText(this, title, Vec2(cx - 30, y));
 
 		_value[i] = Node::create();
-		_value[i]->setPosition(Vec2(cx + 60, y));
+		_value[i]->setPosition(Vec2(cx + 56, y));
 		addChild(_value[i], 2);
 		showValue(i, enabled);
 
@@ -285,7 +285,7 @@ bool GameModeLayer::init()
 void GameModeLayer::openOptions(Ref *sender)
 {
 	SimpleAudioEngine::sharedEngine()->playEffect("Audio/Menu/select.ogg");
-	addChild(OptionsPopup::create(), 100);
+	addChild(OptionsPopup::create(), 2000); // di atas rantai tombol terkunci (z = 1000)
 }
 
 void GameModeLayer::backToMenu(Ref *sender)
