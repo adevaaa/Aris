@@ -4,6 +4,7 @@
 #include "GameMode/GameModeImpl.h"
 #include "Systems/AiCompat.hpp"
 #include "Systems/GameOverConfig.hpp"
+#include "Systems/SwapState.hpp"
 
 GameOver::GameOver()
 {
@@ -380,6 +381,8 @@ void GameOver::listResult()
 			if (recordStr.empty())
 				recordStr = cfg.str("record", currPlayer->formName());
 			if (recordStr.empty())
+				recordStr = currPlayer->getName();
+			if (SwapState::contains(currPlayer->getName())) // nama di #Swap: catatan sendiri
 				recordStr = currPlayer->getName();
 			resultChar = recordStr.c_str();
 

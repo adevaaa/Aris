@@ -2,6 +2,7 @@
 #include <set>
 #include "MyUtils/CMD5Checksum.h"
 #include "Systems/HeroRoster.hpp"
+#include <set>
 #include "Utils/Cocos2dxHelper.hpp"
 #if (CC_TARGET_PLATFORM == CC_PLATFORM_ANDROID)
 #include "../../../cocos2dx/platform/android/jni/JniHelper.h"
@@ -265,6 +266,54 @@ void KTools::initTableInDB()
 				sqlite3_close(pDB);
 				return;
 			}
+		}
+	}
+
+	// Nama di #Swap punya catatan sendiri; tambahkan baris yang belum ada (baris lama tidak diubah).
+	std::set<string> existing;
+	char **rows = nullptr;
+	int rowNum = 0;
+	int columnNum = 0;
+	if (sqlite3_get_table(pDB, "select name from CharRecord", &rows, &rowNum, &columnNum, nullptr) == SQLITE_OK)
+	{
+		for (int i = 1; i <= rowNum; i++)
+		{
+			string str = rows[i];
+			decode(str);
+			existing.insert(str);
+		}
+		sqlite3_free_table(rows);
+
+		std::set<string> wanted;
+		for (const auto &kv : AiCompat::swapChains())
+		{
+			wanted.insert(kv.first);
+			wanted.insert(kv.second.begin(), kv.second.end());
+		}
+
+		for (const auto &swapName : wanted)
+		{
+			if (existing.count(swapName))
+				continue;
+
+			string name = swapName;
+			int key = rand() % 50 + 40;
+			encode(name, key);
+
+			string column1DB = "0";
+			key = rand() % 60 + 40;
+			encode(column1DB, key);
+
+			string column2DB = "0";
+			key = rand() % 60 + 40;
+			encode(column2DB, key);
+
+			string column3DB = "";
+			key = rand() % 60 + 40;
+			encode(column3DB, key);
+
+			const string insert = format("insert into  CharRecord values('{}','{}','{}','{}')", name, column1DB, column2DB, column3DB);
+			sqlite3_exec(pDB, insert.c_str(), nullptr, nullptr, nullptr);
 		}
 	}
 

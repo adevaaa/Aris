@@ -546,6 +546,13 @@ public:
 		return rawMainChars();
 	}
 
+	// Section #Swap: "Tobi = Obito > ObitoRikudo > Tobi" -> ["Tobi"] = {Obito, ObitoRikudo, Tobi}.
+	static const std::unordered_map<std::string, std::vector<std::string>> &swapChains()
+	{
+		ensureLoaded();
+		return rawSwaps();
+	}
+
 	// ---- Ai Summon (#Kugutsu / #Kuchiyose / #Ninja / #Clone) ----
 
 	// Jenis unit yang dideklarasikan di #Kugutsu/#Kuchiyose/#Ninja. None jika tidak dideklarasikan.
@@ -675,6 +682,7 @@ public:
 		rawTransformMap().clear();
 		rawPlistConfig().clear();
 		rawMainChars().clear();
+		rawSwaps().clear();
 		rawCharMap().clear();
 		currentGroup().clear();
 		SummonConfig::clear();
@@ -1148,6 +1156,12 @@ private:
 		return "";
 	}
 
+	static std::unordered_map<std::string, std::vector<std::string>> &rawSwaps()
+	{
+		static std::unordered_map<std::string, std::vector<std::string>> map;
+		return map;
+	}
+
 	static std::vector<std::string> &rawMainChars()
 	{
 		static std::vector<std::string> list;
@@ -1416,6 +1430,20 @@ private:
 			if (section == "mainchar" || section == "mainchars")
 			{
 				parseNameList(line, rawMainChars());
+				continue;
+			}
+
+			if (section == "swap")
+			{
+				auto seq = line.find('=');
+				if (seq != std::string::npos)
+				{
+					const std::string base = unquote(line.substr(0, seq));
+					std::vector<std::string> chain;
+					parseNameList(line.substr(seq + 1), chain); // '>' = pemisah
+					if (!base.empty() && !chain.empty())
+						rawSwaps()[base] = chain;
+				}
 				continue;
 			}
 

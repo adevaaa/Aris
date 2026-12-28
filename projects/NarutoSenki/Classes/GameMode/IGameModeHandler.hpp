@@ -247,6 +247,7 @@ protected:
 				index = random(count);
 				tmpChar = ((CCString *)selcetList->objectAtIndex(index))->m_sString;
 			} while (tmpChar == "None");
+			tmpChar = SwapState::current(tmpChar);
 
 			selectLayer->_playerSelect = tmpChar.c_str();
 			gd.isRandomChar = true;

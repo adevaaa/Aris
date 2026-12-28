@@ -5,6 +5,7 @@
 
 #include "Systems/Initializer.hpp"
 #include "Systems/GameOverConfig.hpp"
+#include "Systems/SwapState.hpp"
 
 #if (CC_TARGET_PLATFORM == CC_PLATFORM_MAC)
 #include <CoreFoundation/CoreFoundation.h>
@@ -27,6 +28,7 @@ bool AppDelegate::applicationDidFinishLaunching()
 	CCScriptEngineManager::sharedManager()->setScriptEngine(pEngine);
 
 	auto pStack = pEngine->getLuaStack();
+	SwapState::registerLua(pStack->getLuaState());
 
 #if (CC_TARGET_PLATFORM == CC_PLATFORM_MAC)
 	{

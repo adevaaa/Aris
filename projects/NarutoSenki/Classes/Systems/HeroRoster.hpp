@@ -1,6 +1,7 @@
 #pragma once
 #include "Data/UnitDefines.h"
 #include "Systems/AiCompat.hpp"
+#include "Systems/SwapState.hpp"
 
 #include <string>
 #include <vector>
@@ -26,7 +27,8 @@ class HeroRoster
 public:
 	static size_t size() { return list().size(); }
 
-	static const char *at(size_t i) { return list()[i].c_str(); }
+	// Sudah mengikuti hasil SWAP, jadi COM / musuh acak ikut berganti.
+	static const char *at(size_t i) { return SwapState::current(list()[i]).c_str(); }
 
 	static const std::vector<std::string> &all() { return list(); }
 
