@@ -116,12 +116,12 @@ bool PauseLayer::init(RenderTexture *snapshoot)
 	soundMenu->setPosition(Vec2(pauseMenu->getPositionX(), pauseMenu->getPositionY() - 80));
 	addChild(soundMenu, 4);
 
-	auto probe = CCLabelTTF::create("Shadows ON", kShadowFont, 28);
+	auto probe = CCLabelTTF::create("Shadows ON", kShadowFont, 19);
 	auto hit = Sprite::create(); // area sentuh seukuran teks
 	hit->setContentSize(Size(probe->getContentSize().width + 12, probe->getContentSize().height + 8));
 	shadow_btn = MenuItemSprite::create(hit, nullptr, nullptr, this, menu_selector(PauseLayer::onShadows));
 	shadowMenu = Menu::create(shadow_btn, nullptr);
-	shadowMenu->setPosition(Vec2(pauseMenu->getPositionX(), winSize.height / 2 - 84));
+	shadowMenu->setPosition(Vec2(pauseMenu->getPositionX(), winSize.height / 2 - 80));
 	addChild(shadowMenu, 4);
 	refreshShadowButton();
 
@@ -177,12 +177,19 @@ void PauseLayer::refreshShadowButton()
 	const Size sz = shadow_btn->getContentSize();
 	const float x = sz.width / 2;
 
-	shadow_btn->removeAllChildren();
-	addFancyText(shadow_btn, "Shadows ON", 28, Vec2(x, sz.height / 2), st);
+	// JANGAN removeAllChildren(): gambar "hit" (normal image) juga child tombol ini.
+	// Kalau ikut terhapus, menekan tombol mengakses pointer mati -> force close.
+	const int kTextTag = 100;
+	shadow_btn->removeChildByTag(kTextTag, true);
+
+	auto text = Node::create();
+	shadow_btn->addChild(text, 1, kTextTag);
+
+	addFancyText(text, "Shadows ON", 19, Vec2(x, sz.height / 2), st);
 	if (st.line1)
-		addFancyText(shadow_btn, st.line1, 14, Vec2(x, -6), st);
+		addFancyText(text, st.line1, 11, Vec2(x, -4), st);
 	if (st.line2)
-		addFancyText(shadow_btn, st.line2, 14, Vec2(x, -22), st);
+		addFancyText(text, st.line2, 11, Vec2(x, -16), st);
 }
 
 void PauseLayer::onResume(Ref *sender)
