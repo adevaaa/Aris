@@ -213,160 +213,43 @@ StartMenu::StartMenu()
 	login_btn = nullptr;
 }
 
+// Fungsi C++ yang dipakai lua/ui/StartMenu.lua
+static int luaSetCustomSelect(lua_State *L)
+{
+	enableCustomSelect = lua_toboolean(L, 1) != 0;
+	return 0;
+}
+
+static int luaOpenCredits(lua_State *)
+{
+	SimpleAudioEngine::sharedEngine()->stopBackgroundMusic();
+	Scene *creditsScene = Scene::create();
+	creditsScene->addChild(CreditsLayer::create());
+	Director::sharedDirector()->replaceScene(TransitionFade::create(1.25f, creditsScene));
+	return 0;
+}
+
+static int luaVersionCode(lua_State *L)
+{
+	lua_pushstring(L, VERSION_CODE);
+	return 1;
+}
+
 bool StartMenu::init()
 {
 	RETURN_FALSE_IF(!Layer::init());
 
+	// dipakai dialog keluar di C++
 	addSprites("Menu.plist");
 	addSprites("Result.plist");
 	addSprites("NamePlate.plist");
 
-	// Vec2 origin = Director::sharedDirector()->getVisibleOrigin();
+	lua_State *L = get_luastack->getLuaState();
+	lua_register(L, "setCustomSelect", luaSetCustomSelect);
+	lua_register(L, "openCredits", luaOpenCredits);
+	lua_register(L, "getVersionCode", luaVersionCode);
 
-	// Sprite* bgSprite = Sprite::create("red_bg.png");
-	////pSprite->setPosition(Vec2(winSize.width/2 + origin.x, winSize.height/2 + origin.y));
-	// FULL_SCREEN_SPRITE(bgSprite);
-	// bgSprite->setAnchorPoint(Vec2(0,0));
-	// bgSprite->setPosition(Vec2(0,0));
-	// addChild(bgSprite, -5);
-
-	// produce groud
-	Sprite *gold_left = Sprite::createWithSpriteFrameName("gold_left.png");
-	gold_left->setAnchorPoint(Vec2(0, 0));
-	gold_left->setPosition(Vec2(0, 20));
-	addChild(gold_left, 1);
-
-	Sprite *gold_right = Sprite::createWithSpriteFrameName("gold_right.png");
-	gold_right->setAnchorPoint(Vec2(0, 1));
-	gold_right->setPosition(Vec2(winSize.width - gold_right->getContentSize().width - 20, winSize.height - 20));
-	addChild(gold_right, 1);
-
-	// produce the cloud
-	Sprite *cloud_left = Sprite::createWithSpriteFrameName("cloud.png");
-	cloud_left->setPosition(Vec2(0, 15));
-	cloud_left->setFlipX(true);
-	cloud_left->setFlipY(true);
-	cloud_left->setAnchorPoint(Vec2(0, 0));
-	addChild(cloud_left, 1);
-
-	auto cmv1 = MoveBy::create(1, Vec2(-15, 0));
-	auto cseq1 = RepeatForever::create(newSequence(cmv1, cmv1->reverse()));
-	cloud_left->runAction(cseq1);
-
-	Sprite *cloud_right = Sprite::createWithSpriteFrameName("cloud.png");
-	cloud_right->setPosition(Vec2(winSize.width - cloud_right->getContentSize().width,
-								  winSize.height - (cloud_right->getContentSize().height + 15)));
-	cloud_right->setAnchorPoint(Vec2(0, 0));
-	addChild(cloud_right, 1);
-
-	auto cmv2 = MoveBy::create(1, Vec2(15, 0));
-	auto cseq2 = RepeatForever::create(newSequence(cmv2, cmv2->reverse()));
-	cloud_right->runAction(cseq2);
-
-	// produce the menu_bar
-	Sprite *menu_bar_b = Sprite::create("menu_bar2.png");
-	menu_bar_b->setAnchorPoint(Vec2(0, 0));
-	FULL_SCREEN_SPRITE(menu_bar_b);
-	addChild(menu_bar_b, 2);
-
-	Sprite *menu_bar_t = Sprite::create("menu_bar3.png");
-	menu_bar_t->setAnchorPoint(Vec2(0, 0));
-	menu_bar_t->setPosition(Vec2(0, winSize.height - menu_bar_t->getContentSize().height));
-	FULL_SCREEN_SPRITE(menu_bar_t);
-	addChild(menu_bar_t, 2);
-
-	Sprite *startmenu_title = Sprite::createWithSpriteFrameName("startmenu_title.png");
-	startmenu_title->setAnchorPoint(Vec2(0, 0));
-	startmenu_title->setPosition(Vec2(2, winSize.height - startmenu_title->getContentSize().height - 2));
-	addChild(startmenu_title, 3);
-
-	// produce the menu button
-	auto gamemode_btn = MenuButton::create("menu01.png");
-	gamemode_btn->setDelegate(this);
-	gamemode_btn->setBtnType(MenuButtonType::Custom);
-	gamemode_btn->setScale(0.5f);
-	gamemode_btn->setPositionY(_pos03);
-	_menuArray.push_back(gamemode_btn);
-
-	auto credits_btn = MenuButton::create("menu04.png");
-	credits_btn->setDelegate(this);
-	credits_btn->setBtnType(MenuButtonType::Credits);
-	credits_btn->setScale(0.5f);
-	credits_btn->setVisible(false);
-	credits_btn->_isBottom = true;
-	credits_btn->setPositionY(_pos02);
-	_menuArray.push_back(credits_btn);
-
-	auto training_btn = MenuButton::create("menu02.png");
-	training_btn->setDelegate(this);
-	training_btn->setBtnType(MenuButtonType::Training);
-	training_btn->_isTop = true;
-	training_btn->setPositionY(_pos02);
-	_menuArray.push_back(training_btn);
-
-	auto exit_btn = MenuButton::create("menu03.png");
-	exit_btn->setDelegate(this);
-	exit_btn->setBtnType(MenuButtonType::Exit);
-	exit_btn->setScale(0.5f);
-	exit_btn->setPositionY(_pos01);
-	_menuArray.push_back(exit_btn);
-
-	menuText = Sprite::createWithSpriteFrameName("menu02_text.png");
-	menuText->setAnchorPoint(Vec2(0, 0));
-	menuText->setPosition(Vec2(10, 2));
-	addChild(menuText, 5);
-
-	for (auto menu : _menuArray)
-	{
-		menu->setPositionX(105);
-		addChild(menu, 2);
-	}
-	auto versionLabel = CCLabelBMFont::create(VERSION_CODE, Fonts::Default);
-	versionLabel->setScale(0.3f);
-	versionLabel->setPosition(winSize.width - 25, 10);
-	addChild(versionLabel, 5);
-
-	Sprite *avator = Sprite::createWithSpriteFrameName("avator1.png");
-	avator->setAnchorPoint(Vec2(0, 0));
-	avator->setOpacity(0);
-	avator->setPosition(Vec2(winSize.width - avator->getContentSize().width, 19));
-	addChild(avator, 1);
-
-	Vector<SpriteFrame *> frames;
-	Vector<FiniteTimeAction *> list;
-	int i = 0;
-	while (++i < 5)
-	{
-		auto frame = getSpriteFrame("avator{}.png", i);
-		frames.pushBack(frame);
-		auto tempAnimation = Animation::createWithSpriteFrames(frames, 0.1f);
-		auto tempAction = Animate::create(tempAnimation);
-		list.pushBack(tempAction);
-		auto fadeIn = FadeIn::create(0.8f);
-		auto delay = DelayTime::create(1.0f);
-		auto fadeOut = FadeOut::create(0.5f);
-		list.pushBack(fadeIn);
-		list.pushBack(delay);
-		list.pushBack(fadeOut);
-	}
-
-	avator->runAction(RepeatForever::create(Sequence::create(list)));
-	MenuItem *news_btn = MenuItemSprite::create(Sprite::createWithSpriteFrameName("news_btn.png"), nullptr, this, menu_selector(StartMenu::onNewsBtn));
-	Menu *menu = Menu::create(news_btn, nullptr);
-	news_btn->setAnchorPoint(Vec2(0, 0.5f));
-	menu->setPosition(15, winSize.height - 50);
-	addChild(menu, 5);
-
-	setNotice();
-
-	login_btn = MenuItemSprite::create(Sprite::createWithSpriteFrameName("login_btn.png"), nullptr, this, menu_selector(StartMenu::onLoginBtn));
-	Menu *menu2 = Menu::create(login_btn, nullptr);
-	login_btn->setAnchorPoint(Vec2(1, 0.5f));
-	menu2->setPosition(winSize.width - 15, winSize.height - 50);
-	addChild(menu2, 5);
-
-	scheduleUpdate();
-
+	// tampilan menu dibuat oleh lua/ui/StartMenu.lua
 	return true;
 }
 
