@@ -405,15 +405,16 @@ void HudLayer::initHeroInterface()
 	{
 		const float textHeight = 16.0f;		  // tinggi font timer, kill, dan dead
 		const float rowY = winHeight - 54;	  // tengah baris
+		const float rightMargin = 6.0f; // jarak timer dari tepi kanan layar
 		const float gap = 4.0f;				  // jarak antar kelompok
 		const float textScale = textHeight / gameClock->getContentSize().height;
 
 		gameClock->setScale(textScale);
 		gameClock->setAnchorPoint(Vec2(1, 0.5f));
-		gameClock->setPosition(Vec2(winWidth - 2, rowY));
+		gameClock->setPosition(Vec2(winWidth - rightMargin, rowY));
 
 		// Disusun dari kanan ke kiri; ruang angka disiapkan untuk 2 digit
-		float x = winWidth - 2 - gameClock->getContentSize().width * textScale - gap;
+		float x = winWidth - rightMargin - gameClock->getContentSize().width * textScale - gap;
 		auto place = [&](Sprite *icon, CCLabelBMFont *label) {
 			label->setScale(textScale);
 			label->setString("00");

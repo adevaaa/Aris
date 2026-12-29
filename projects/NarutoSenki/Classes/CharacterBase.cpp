@@ -3180,6 +3180,11 @@ void CharacterBase::luaBuffTimeout(float dt)
 	BuffSystem::onTimeout(this);
 }
 
+void CharacterBase::luaBuffWait(float dt)
+{
+	BuffSystem::onTimeout(this);
+}
+
 void CharacterBase::fireActionResume()
 {
 	if (BuffSystem::onActionResume(this))

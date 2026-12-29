@@ -334,40 +334,11 @@ private:
 	}
 };
 
-// Popup "Mode Menu": ModeMenu_bg.png (scale 0.60) berisi empat fitur, masing-masing satu baris:
-//
-//  Atas: [<] Player / Team / Enemy [>]  (halaman tanpa karakter dilewati, mis. Team di 1v1)
-//  - Player : baris Coins, AI, HP, Cooldown untuk pemain.
-//  - Team   : kolom Coins, AI, HP, Cooldown, True Damage; tiap kolom memilih Team1.. lalu nilainya.
-//  - Enemy  : kolom AI Mode (Yes/No), HP (GodMode), dan True Damage untuk Enemy1..
-//  Putih = aktif, abu-abu = nonaktif. Yes/No selalu putih.
-// Header-only supaya tidak perlu mengubah file build.
+// Mod Menu. Susunan dan logika tampilan ada di lua/ui/ModMenu.lua (modMenuOpen, modMenuTap, modMenuRefresh).
+// C++ di sini hanya: menelan sentuhan, menyediakan fungsi gambar, dan menjalankan efek ke game.
 class ModeMenuLayer : public Layer
 {
 public:
-	enum Group
-	{
-		GCoin = 0,
-		GAI,
-		GHp,
-		GCD,
-		GTd
-	};
-
-	enum Page
-	{
-		PPlayer = 0,
-		PTeam,
-		PEnemy
-	};
-
-	// Area sentuh + aksinya; dibuat ulang setiap isi menu digambar
-	struct Hit
-	{
-		CCRect rect;
-		std::function<void()> fn;
-	};
-
 	static ModeMenuLayer *create(HudLayer *hud)
 	{
 		auto layer = new ModeMenuLayer();
@@ -385,27 +356,28 @@ public:
 		if (!Layer::init())
 			return false;
 		_hud = hud;
-
-		buildPanel();
-		buildCloseButton();
 		_content = Node::create();
 		addChild(_content, 1);
-		for (auto &page : _val)
-			for (auto &v : page)
-				v = -1; // -1 = ikut nilai yang sedang aktif
-		rebuild();
+
+		registerLua(state());
+		current() = this;
+		if (!callLua("modMenuOpen", 0, 0, 0))
+			showError();
 		return true;
 	}
 
 	void onEnter()
 	{
 		Layer::onEnter();
+		current() = this;
 		Director::sharedDirector()->getTouchDispatcher()->addTargetedDelegate(this, -200, true);
 	}
 
 	void onExit()
 	{
 		Director::sharedDirector()->getTouchDispatcher()->removeDelegate(this);
+		if (current() == this)
+			current() = nullptr;
 		Layer::onExit();
 	}
 
@@ -419,491 +391,320 @@ public:
 	{
 		if (_closing)
 			return;
-		const Vec2 p = convertTouchToNodeSpace(touch);
-
-		if (_closeRect.containsPoint(p))
+		if (_failed)
 		{
-			playSelectSound();
 			close();
 			return;
 		}
-
-		for (auto &hit : _hits)
-		{
-			if (hit.rect.containsPoint(p))
-			{
-				playSelectSound();
-				auto fn = hit.fn; // _hits dibangun ulang di dalam aksi
-				fn();
-				return;
-			}
-		}
-
-		if (!_panelRect.containsPoint(p))
-			close();
+		const Vec2 p = convertTouchToNodeSpace(touch);
+		current() = this;
+		if (!callLua("modMenuTap", 2, p.x, p.y))
+			showError();
 	}
 
 private:
-	// ---------------------------------------------------------------- tampilan ----
-	// Area "kertas" pada ModeMenu_bg.png (pecahan dari ukuran panel; ubah di sini kalau gambarnya diganti).
-	static constexpr float kPaperLeft = 0.105f;	 // batas kiri isi (menghindari hiasan ombak di kiri-bawah)
-	static constexpr float kPaperRight = 0.855f;	 // batas kanan isi
-	// Pusat baris pertama / terakhir, dari tepi atas panel. Dipilih supaya keempat baris
-	// berjarak sama dan tidak menempel ke garis emas atas/bawah kertas.
-	static constexpr float kRowsTop = 0.225f;
-	static constexpr float kRowsBottom = 0.753f;
-	static constexpr float kArrowSpread = 0.20f; // jarak panah dari pusat nilai, pecahan lebar kolom kanan
-	static constexpr float kColumnGap = 8.0f;	 // jarak kolom judul -> kolom selector
-	static constexpr float kFlashTime = 0.25f;	 // lama teks Coins putih setelah ditekan
+	HudLayer *_hud = nullptr;
+	Node *_content = nullptr;
+	bool _closing = false;
+	bool _failed = false;
+	std::string _error;
 	static constexpr int kFlashTag = 0x4D4D;
 
-	const float kPanelScale = modMenuConfig().panelScale;
-	const float kHeaderSize = modMenuConfig().headerSize;
-	const float kOptionSize = modMenuConfig().optionSize;
-	const char *kHeaderFont = modMenuConfig().headerFont.c_str();
-	const char *kOptionFont = modMenuConfig().optionFont.c_str();
-	const char *kFallbackFont = "Fonts/njNaruto.ttf";
-
-	// oranye = judul; putih = aktif; abu-abu = nonaktif
-	static ccColor3B kHeaderColor() { return modMenuConfig().headerColor; }
-	static ccColor3B kOnColor() { return modMenuConfig().onColor; }
-	static ccColor3B kOffColor() { return modMenuConfig().offColor; }
-
-	HudLayer *_hud = nullptr;
-	CCRect _panelRect;
-	CCRect _closeRect;
-	Node *_content = nullptr;
-	vector<Hit> _hits;
-	int _page = PPlayer;
-	int _val[3][5];				  // indeks nilai per halaman & grup
-	int _target[3][5] = {{0}};	  // karakter yang dipilih per halaman & grup
-	int _flash = -1;			  // grup Coins yang sedang berkedip
-	bool _closing = false;
-
-	void playSelectSound()
+	static ModeMenuLayer *&current()
 	{
-		SimpleAudioEngine::sharedEngine()->playEffect("Audio/Menu/select.ogg");
+		static ModeMenuLayer *layer = nullptr;
+		return layer;
 	}
+
+	static lua_State *state() { return LuaEngine::defaultEngine()->getLuaStack()->getLuaState(); }
 
 	void close()
 	{
+		if (_closing)
+			return;
 		_closing = true;
 		_hud->closeModeMenu();
 	}
 
-	// ---------------------------------------------------------------- pembuatan UI ----
-	void buildPanel()
+	bool callLua(const char *name, int nargs, float a, float b)
 	{
-		const char *kBgPaths[] = {modMenuConfig().background.c_str(), "Img/ModeMenu_bg.png", "ModeMenu_bg.png", "ModMenu_bg.png"};
-		Sprite *bg = nullptr;
-		if (auto path = modeMenuFindFile(kBgPaths, 4))
-			bg = Sprite::create(path);
-
-		Size panel;
-		if (bg)
-		{
-			bg->setScale(kPanelScale);
-			panel = Size(bg->getContentSize().width * kPanelScale, bg->getContentSize().height * kPanelScale);
-		}
+		lua_State *L = state();
+		const int top = lua_gettop(L);
+		lua_getglobal(L, name);
+		bool ok = false;
+		if (!lua_isfunction(L, -1))
+			_error = "ModMenu.lua belum diperbarui";
 		else
 		{
-			// cadangan kalau gambar belum ada
-			CCLOGERROR("Img/ModeMenu_bg.png not found");
-			bg = Sprite::create();
-			bg->setTextureRect(CCRect(0, 0, 360, 240));
-			bg->setColor(ccc3(0, 0, 0));
-			bg->setOpacity(200);
-			panel = Size(360, 240);
-		}
-
-		const Vec2 center(winSize.width / 2, winSize.height / 2);
-		bg->setPosition(center);
-		addChild(bg, 0);
-		_panelRect = CCRect(center.x - panel.width / 2, center.y - panel.height / 2, panel.width, panel.height);
-	}
-
-	// Tombol tutup (Img/close_btn.png) di pojok kanan atas panel.
-	void buildCloseButton()
-	{
-		const char *kClosePaths[] = {modMenuConfig().closeButton.c_str(), "Img/close_btn.png"};
-		const float kCloseSize = modMenuConfig().closeSize; // ukuran tombol tutup di layar
-		const float kCloseInset = 6.0f; // jarak dari tepi kanan & atas panel
-		const float kClosePad = 6.0f;	// area sentuh sedikit lebih besar dari gambarnya
-
-		Node *closeNode = nullptr;
-		if (auto path = modeMenuFindFile(kClosePaths, 2))
-		{
-			if (auto spr = Sprite::create(path))
+			if (nargs == 2)
 			{
-				spr->setScale(kCloseSize / spr->getContentSize().height);
-				closeNode = spr;
+				lua_pushnumber(L, a);
+				lua_pushnumber(L, b);
 			}
+			ok = lua_pcall(L, nargs, 0, 0) == 0;
+			if (!ok)
+				_error = lua_tostring(L, -1) ? lua_tostring(L, -1) : "error Lua";
 		}
-		if (!closeNode)
-		{
-			CCLOGERROR("Img/close_btn.png not found, using text button");
-			auto label = CCLabelTTF::create("X", kFallbackFont, 18);
-			label->setColor(ccc3(255, 60, 60));
-			closeNode = label;
-		}
-
-		const Vec2 cp(_panelRect.getMaxX() - kCloseInset - kCloseSize / 2, _panelRect.getMaxY() - kCloseInset - kCloseSize / 2);
-		closeNode->setPosition(cp);
-		addChild(closeNode, 2);
-		_closeRect = CCRect(cp.x - kCloseSize / 2 - kClosePad, cp.y - kCloseSize / 2 - kClosePad, kCloseSize + kClosePad * 2, kCloseSize + kClosePad * 2);
+		lua_settop(L, top);
+		return ok;
 	}
 
-	// ---------------------------------------------------------------- isi menu ----
-	vector<pair<string, int>> valueItems(int page, Group g)
+	// Error Lua ditampilkan di layar; ketuk sekali untuk menutup.
+	void showError()
 	{
-		const auto &cfg = modMenuConfig();
-		vector<pair<string, int>> items;
-		switch (g)
-		{
-		case GCoin:
-			items.assign(cfg.coins.begin(), cfg.coins.end());
-			break;
-		case GAI:
-			if (page != PPlayer)
-				items = {{"Yes", 1}, {"No", 0}};
-			else
-				for (int v : cfg.aiDelays)
-					items.push_back({std::to_string(v) + "s", v});
-			break;
-		case GHp:
-			if (page != PEnemy)
-				for (int v : cfg.hpValues)
-					if (v != 0)
-						items.push_back({v < 0 ? std::string(" GodMode ") : " " + modMenuNumber(v) + " ", v});
-			if (items.empty())
-				items.push_back({page == PEnemy ? " GodMode " : " 100k ", page == PEnemy ? -1 : 100000});
-			break;
-		case GCD:
-			items = {{"Skill1", 0}, {"Skill2", 1}, {"Skill3", 2}, {"Skill4", 3}, {"Skill5", 4}, {"Item1", 5}, {"Item2", 6}, {"Item3", 7}, {"Item4", 8}};
-			break;
-		case GTd:
-			items = {{"nAttack", 0}, {"Skill1", 1}, {"Skill2", 2}, {"Skill3", 3}, {"Skill4", 4}, {"Skill5", 5}};
-			break;
-		}
-		return items;
-	}
-
-	// Karakter yang dipilih di kolom ini (halaman Team / Enemy).
-	Hero *targetHero(int page, Group g)
-	{
-		auto list = HudLayer::modHeroes(page == PEnemy);
-		if (list.empty())
-			return nullptr;
-		if (_target[page][g] >= (int)list.size())
-			_target[page][g] = 0;
-		return list[_target[page][g]];
-	}
-
-	bool isValueActive(int page, Group g, int v)
-	{
-		if (page == PPlayer)
-		{
-			switch (g)
-			{
-			case GCoin:
-				return false;
-			case GAI:
-				return HudLayer::s_aiDelay == v;
-			case GHp:
-				return HudLayer::s_hpChoice == v;
-			case GCD:
-				return HudLayer::s_noCD[v];
-			case GTd:
-				return HudLayer::s_trueDmg[v];
-			}
-			return false;
-		}
-		auto hero = targetHero(page, g);
-		if (!hero)
-			return false;
-		switch (g)
-		{
-		case GCoin:
-			return false;
-		case GAI:
-			return (v == 1) != hero->_modAiOff;
-		case GHp:
-			return hero->_modHpChoice == v;
-		case GCD:
-			return (hero->_modNoCD & (1 << v)) != 0;
-		case GTd:
-			return (hero->_modTrueDmg & (1 << v)) != 0;
-		}
-		return false;
-	}
-
-	int valueIndex(int page, Group g, const vector<pair<string, int>> &items)
-	{
-		int &idx = _val[page][g];
-		if (idx < 0 || idx >= (int)items.size())
-		{
-			idx = 0;
-			for (size_t i = 0; i < items.size(); ++i)
-				if (isValueActive(page, g, items[i].second))
-				{
-					idx = (int)i;
-					break;
-				}
-		}
-		return idx;
-	}
-
-	// Teks di tengah titik pos; diperkecil bila lebih lebar dari maxW.
-	CCRect addText(const string &text, const char *font, float size, const ccColor3B &color, const Vec2 &pos, float maxW)
-	{
-		CCLabelTTF *unused = nullptr;
-		auto node = makeText(text.c_str(), font, size, color, unused);
-		const Size sz = node->getContentSize();
-		const float scale = std::min(1.0f, maxW / sz.width);
-		node->setScale(scale);
-		node->setPosition(Vec2(pos.x - sz.width * scale / 2, pos.y - sz.height * scale / 2));
-		_content->addChild(node);
-		return CCRect(pos.x - maxW / 2, pos.y - sz.height / 2 - 3, maxW, sz.height + 6);
-	}
-
-	// [<] teks [>] dalam lebar w. step = -1 / +1; onTap boleh kosong.
-	void addSelector(const string &text, const ccColor3B &color, const Vec2 &pos, float w, bool arrows,
-					 const std::function<void(int)> &onStep, const std::function<void()> &onTap)
-	{
-		const float textW = arrows ? std::min(w * 0.56f, 64.0f) : w;
-		const auto rect = addText(text, kOptionFont, kOptionSize, color, pos, textW);
-		if (onTap)
-			_hits.push_back({rect, onTap});
-		if (!arrows)
-			return;
-		const float dx = textW / 2 + std::min(w * 0.11f, 14.0f);
-		const float h = std::min(kOptionSize + 3, w * 0.18f);
-		_hits.push_back({addArrow(modMenuConfig().leftButton.c_str(), "<", Vec2(pos.x - dx, pos.y), h), [onStep]() { onStep(-1); }});
-		_hits.push_back({addArrow(modMenuConfig().rightButton.c_str(), ">", Vec2(pos.x + dx, pos.y), h), [onStep]() { onStep(1); }});
-	}
-
-	void changePage(int step)
-	{
-		int page = _page;
-		do
-			page = (page + step + 3) % 3;
-		while (page != PPlayer && HudLayer::modHeroes(page == PEnemy).empty());
-		_page = page;
-		rebuild();
-	}
-
-	void addValueSelector(Group g, const Vec2 &pos, float w)
-	{
-		const int page = _page;
-		const auto items = valueItems(page, g);
-		const int n = (int)items.size();
-		const int idx = valueIndex(page, g, items);
-		const int value = items[idx].second;
-		const bool yesNo = g == GAI && page != PPlayer;
-		const bool lit = yesNo || _flash == g || isValueActive(page, g, value);
-
-		auto onStep = [this, page, g, n](int step) {
-			_val[page][g] = (_val[page][g] + step + n) % n;
-			const int v = valueItems(page, g)[_val[page][g]].second;
-			if (g == GAI && page != PPlayer)
-			{
-				if (auto hero = targetHero(page, g))
-					hero->_modAiOff = v == 0;
-			}
-			else if (g == GAI && HudLayer::s_aiDelay >= 0) // fitur menyala: nilai baru langsung dipakai
-				HudLayer::applyAIDelay(v);
-			else if (g == GHp && page == PPlayer && HudLayer::s_hpChoice != 0)
-				HudLayer::applyHp(v);
-			else if (g == GHp && page != PPlayer)
-			{
-				auto hero = targetHero(page, g);
-				if (hero && hero->_modHpChoice != 0)
-					HudLayer::applyHeroHp(hero, v);
-			}
-			rebuild();
-		};
-		auto onTap = [this, page, g, value, yesNo, onStep]() {
-			if (yesNo)
-			{
-				onStep(1); // Yes <-> No
-				return;
-			}
-			const bool active = isValueActive(page, g, value);
-			auto hero = page == PPlayer ? nullptr : targetHero(page, g);
-			switch (g)
-			{
-			case GCoin:
-				if (page == PPlayer)
-					HudLayer::addCoins((uint32_t)value);
-				else if (hero)
-					hero->addCoin((uint32_t)value);
-				flash(g);
-				return;
-			case GAI:
-				HudLayer::applyAIDelay(active ? -1 : value);
-				break;
-			case GHp:
-				if (page == PPlayer)
-					HudLayer::applyHp(active ? 0 : value);
-				else if (hero)
-					HudLayer::applyHeroHp(hero, active ? 0 : value);
-				break;
-			case GCD:
-				if (page == PPlayer)
-					HudLayer::applyNoCD(value, !active);
-				else if (hero)
-					hero->_modNoCD ^= (1 << value);
-				break;
-			case GTd:
-				if (page == PPlayer)
-					HudLayer::s_trueDmg[value] = !active;
-				else if (hero)
-					hero->_modTrueDmg ^= (1 << value);
-				break;
-			}
-			rebuild();
-		};
-		const bool arrows = n > 1;
-		addSelector(items[idx].first, lit ? kOnColor() : kOffColor(), pos, w, arrows, onStep, onTap);
-	}
-
-	void rebuild()
-	{
+		_failed = true;
+		CCLOG("[ModMenu] %s", _error.c_str());
 		_content->removeAllChildren();
-		_hits.clear();
-
-		// Font: kalau file font tidak ada, pakai font cadangan.
-		if (!FileUtils::sharedFileUtils()->isFileExist(kOptionFont))
-			kOptionFont = kFallbackFont;
-		if (!FileUtils::sharedFileUtils()->isFileExist(kHeaderFont))
-			kHeaderFont = kFallbackFont;
-
-		const auto &cfg = modMenuConfig();
-		const Size panel = _panelRect.size;
-		const float left = _panelRect.getMinX() + panel.width * kPaperLeft;
-		const float innerW = panel.width * (kPaperRight - kPaperLeft);
-		const float midX = left + innerW / 2;
-		auto rowY = [this, &panel](float frac) { return _panelRect.getMaxY() - panel.height * frac; };
-
-		const string pageName = _page == PPlayer ? cfg.titlePlayer : _page == PTeam ? cfg.titleTeam : cfg.titleEnemy;
-		addSelector(pageName, kHeaderColor(), Vec2(midX, rowY(0.20f)), innerW * 0.6f, true,
-					[this](int step) { changePage(step); }, nullptr);
-
-		if (_page == PPlayer)
-		{
-			const string titles[] = {cfg.titleCoins, cfg.titleAI, cfg.titleHp, cfg.titleCD, cfg.titleTd};
-			const float titleW = innerW * 0.36f;
-			for (int i = 0; i < 5; ++i)
-			{
-				const float y = rowY(0.33f + 0.112f * i);
-				addText(" " + titles[i] + " ", kHeaderFont, kHeaderSize, kHeaderColor(), Vec2(left + titleW / 2, y), titleW);
-				addValueSelector((Group)i, Vec2(left + titleW + (innerW - titleW) / 2, y), innerW - titleW);
-			}
-			return;
-		}
-
-		// Halaman Team / Enemy: satu pilihan karakter di atas, lalu label di kiri dan nilai di kanan.
-		const int page = _page;
-		const int count = (int)HudLayer::modHeroes(page == PEnemy).size();
-		if (!targetHero(page, GCoin))
-			return;
-
-		const string side = page == PTeam ? cfg.titleTeam : cfg.titleEnemy;
-		const int current = _target[page][GCoin];
-		addSelector(side + std::to_string(current + 1), kOnColor(), Vec2(midX, rowY(0.29f)), innerW * 0.6f, count > 1, [this, page, count](int step) {
-			const int next = (_target[page][GCoin] + step + count) % count;
-			for (int g = 0; g <= GTd; ++g)
-			{
-				_target[page][g] = next; // semua baris mengatur karakter yang sama
-				_val[page][g] = -1;
-			}
-			rebuild(); },
-					nullptr);
-
-		vector<pair<string, Group>> rows;
-		if (page == PTeam)
-			rows = {{cfg.titleCoinsTeam, GCoin}, {cfg.titleAITeam, GAI}, {cfg.titleHpTeam, GHp}, {cfg.titleCDTeam, GCD}, {cfg.titleTdTeam, GTd}};
-		else
-			rows = {{cfg.titleAIEnemy, GAI}, {cfg.titleHpEnemy, GHp}, {cfg.titleTdEnemy, GTd}};
-
-		const float titleW = innerW * 0.36f;
-		for (size_t i = 0; i < rows.size(); ++i)
-		{
-			const float y = rowY(0.38f + 0.095f * i);
-			addText(" " + rows[i].first + " ", kHeaderFont, kHeaderSize, kHeaderColor(), Vec2(left + titleW / 2, y), titleW);
-			addValueSelector(rows[i].second, Vec2(left + titleW + (innerW - titleW) / 2, y), innerW - titleW);
-		}
+		auto label = CCLabelTTF::create(_error.c_str(), "Arial", 12);
+		label->setPosition(Vec2(winSize.width / 2, winSize.height / 2));
+		_content->addChild(label);
 	}
 
-	// Teks Coins putih sebentar.
-	void flash(Group g)
+	// ---------------------------------------------------------------- fungsi untuk Lua ----
+	static void registerLua(lua_State *L)
 	{
-		_flash = g;
-		rebuild();
-		stopActionByTag(kFlashTag);
-		auto seq = Sequence::create(DelayTime::create(kFlashTime), CallFunc::create([this]() {
-										_flash = -1;
-										rebuild(); }),
-									nullptr);
-		seq->setTag(kFlashTag);
-		runAction(seq);
+		lua_register(L, "modWinSize", luaWinSize);
+		lua_register(L, "modClear", luaClear);
+		lua_register(L, "modImage", luaImage);
+		lua_register(L, "modText", luaText);
+		lua_register(L, "modSound", luaSound);
+		lua_register(L, "modClose", luaClose);
+		lua_register(L, "modFlash", luaFlash);
+		lua_register(L, "modCount", luaCount);
+		lua_register(L, "modActive", luaActive);
+		lua_register(L, "modTap", luaTap);
+		lua_register(L, "modStep", luaStep);
 	}
 
-	// Teks dengan outline hitam 8 arah. Node dikembalikan dengan contentSize = ukuran teks;
-	// posisi node = pojok kiri-bawah.
-	Node *makeText(const char *text, const char *font, float size, const ccColor3B &color, CCLabelTTF *&outLabel, vector<CCLabelTTF *> *all = nullptr)
+	static int luaWinSize(lua_State *L)
 	{
-		auto probe = CCLabelTTF::create(text, font, size);
-		const Size sz(probe->getContentSize().width + 4, probe->getContentSize().height + 4);
+		lua_pushnumber(L, winSize.width);
+		lua_pushnumber(L, winSize.height);
+		return 2;
+	}
 
-		auto node = Node::create();
-		node->setContentSize(sz);
+	static int luaClear(lua_State *L)
+	{
+		if (auto self = current())
+			self->_content->removeAllChildren();
+		return 0;
+	}
+
+	// modImage(path, x, y, tinggi, skala) -> lebar, tinggi. tinggi > 0 dipakai lebih dulu daripada skala.
+	// Return nil kalau gambar tidak ada.
+	static int luaImage(lua_State *L)
+	{
+		auto self = current();
+		const char *path = luaL_checkstring(L, 1);
+		const float x = (float)luaL_checknumber(L, 2), y = (float)luaL_checknumber(L, 3);
+		const float height = (float)luaL_optnumber(L, 4, 0);
+		float scale = (float)luaL_optnumber(L, 5, 1);
+		if (!self || !FileUtils::sharedFileUtils()->isFileExist(path))
+			return 0;
+		auto spr = Sprite::create(path);
+		if (!spr)
+			return 0;
+		if (height > 0)
+			scale = height / spr->getContentSize().height;
+		spr->setScale(scale);
+		spr->setPosition(Vec2(x, y));
+		self->_content->addChild(spr);
+		lua_pushnumber(L, spr->getContentSize().width * scale);
+		lua_pushnumber(L, spr->getContentSize().height * scale);
+		return 2;
+	}
+
+	// modText(teks, font, ukuran, r, g, b, x, y, lebarMaks) -> tinggi. Outline hitam, (x, y) = tengah teks.
+	static int luaText(lua_State *L)
+	{
+		auto self = current();
+		const char *text = luaL_checkstring(L, 1);
+		const char *font = luaL_checkstring(L, 2);
+		const float size = (float)luaL_checknumber(L, 3);
+		const ccColor3B color = ccc3((int)luaL_checknumber(L, 4), (int)luaL_checknumber(L, 5), (int)luaL_checknumber(L, 6));
+		const float x = (float)luaL_checknumber(L, 7), y = (float)luaL_checknumber(L, 8);
+		const float maxW = (float)luaL_optnumber(L, 9, 10000);
+		if (!self)
+			return 0;
+		if (!FileUtils::sharedFileUtils()->isFileExist(font))
+			font = "Fonts/njNaruto.ttf";
+
+		auto front = CCLabelTTF::create(text, font, size);
+		const float w = front->getContentSize().width + 4, h = front->getContentSize().height + 4;
+		const float scale = std::min(1.0f, maxW / w);
 
 		static const int kOff[8][2] = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}, {1, 1}, {-1, 1}, {1, -1}, {-1, -1}};
 		for (auto &o : kOff)
 		{
 			auto stroke = CCLabelTTF::create(text, font, size);
 			stroke->setColor(ccc3(0, 0, 0));
-			stroke->setPosition(Vec2(sz.width / 2 + o[0], sz.height / 2 + o[1]));
-			node->addChild(stroke);
-			if (all)
-				all->push_back(stroke);
+			stroke->setScale(scale);
+			stroke->setPosition(Vec2(x + o[0] * scale, y + o[1] * scale));
+			self->_content->addChild(stroke);
 		}
-		outLabel = CCLabelTTF::create(text, font, size);
-		outLabel->setPosition(Vec2(sz.width / 2, sz.height / 2));
-		outLabel->setColor(color);
-		node->addChild(outLabel);
-		if (all)
-			all->push_back(outLabel);
-		return node;
+		front->setColor(color);
+		front->setScale(scale);
+		front->setPosition(Vec2(x, y));
+		self->_content->addChild(front);
+		lua_pushnumber(L, h);
+		return 1;
 	}
 
-	// Pasang tombol panah di posisi pos (pusat). Kalau gambar tidak ada, pakai teks. Return area sentuh.
-	CCRect addArrow(const char *path, const char *fallback, const Vec2 &pos, float targetH)
+	static int luaSound(lua_State *L)
 	{
-		Node *node = nullptr;
-		float w = targetH;
-		const float h = targetH;
-		if (FileUtils::sharedFileUtils()->isFileExist(path))
+		SimpleAudioEngine::sharedEngine()->playEffect(luaL_checkstring(L, 1));
+		return 0;
+	}
+
+	static int luaClose(lua_State *L)
+	{
+		if (auto self = current())
+			self->close();
+		return 0;
+	}
+
+	// modFlash(detik): setelah jeda, modMenuRefresh(true) dipanggil.
+	static int luaFlash(lua_State *L)
+	{
+		auto self = current();
+		const float delay = (float)luaL_checknumber(L, 1);
+		if (!self)
+			return 0;
+		self->stopActionByTag(kFlashTag);
+		auto seq = Sequence::create(DelayTime::create(delay), CallFunc::create([self]() {
+										current() = self;
+										if (!self->callLua("modMenuRefresh", 0, 0, 0))
+											self->showError(); }),
+									nullptr);
+		seq->setTag(kFlashTag);
+		self->runAction(seq);
+		return 0;
+	}
+
+	// Halaman: 0 = Player, 1 = Team, 2 = Enemy
+	static int luaCount(lua_State *L)
+	{
+		const int page = (int)luaL_checkinteger(L, 1);
+		lua_pushinteger(L, page == 0 ? 1 : (int)HudLayer::modHeroes(page == 2).size());
+		return 1;
+	}
+
+	// Karakter ke-index (mulai 1) di halaman Team / Enemy
+	static Hero *heroAt(int page, int index)
+	{
+		if (page == 0)
+			return nullptr;
+		auto list = HudLayer::modHeroes(page == 2);
+		if (index < 1 || index > (int)list.size())
+			return nullptr;
+		return list[index - 1];
+	}
+
+	static bool isActive(int page, const std::string &g, int v, Hero *hero)
+	{
+		if (page == 0)
 		{
-			if (auto spr = Sprite::create(path))
-			{
-				const float scale = targetH / spr->getContentSize().height;
-				spr->setScale(scale);
-				w = spr->getContentSize().width * scale;
-				node = spr;
-			}
+			if (g == "ai")
+				return HudLayer::s_aiDelay == v;
+			if (g == "hp")
+				return HudLayer::s_hpChoice == v;
+			if (g == "cd")
+				return v >= 0 && v < 9 && HudLayer::s_noCD[v];
+			if (g == "td")
+				return v >= 0 && v < 6 && HudLayer::s_trueDmg[v];
+			return false;
 		}
-		if (!node)
+		if (!hero)
+			return false;
+		if (g == "ai")
+			return (v == 1) != hero->_modAiOff;
+		if (g == "hp")
+			return hero->_modHpChoice == v;
+		if (g == "cd")
+			return (hero->_modNoCD & (1 << v)) != 0;
+		if (g == "td")
+			return (hero->_modTrueDmg & (1 << v)) != 0;
+		return false;
+	}
+
+	// modActive(halaman, grup, nilai, karakter) -> boolean
+	static int luaActive(lua_State *L)
+	{
+		const int page = (int)luaL_checkinteger(L, 1);
+		const std::string g = luaL_checkstring(L, 2);
+		const int v = (int)luaL_checkinteger(L, 3);
+		lua_pushboolean(L, isActive(page, g, v, heroAt(page, (int)luaL_optinteger(L, 4, 1))));
+		return 1;
+	}
+
+	// Nilai diketuk: nyalakan / matikan (Coins: tambah)
+	static int luaTap(lua_State *L)
+	{
+		const int page = (int)luaL_checkinteger(L, 1);
+		const std::string g = luaL_checkstring(L, 2);
+		const int v = (int)luaL_checkinteger(L, 3);
+		auto hero = heroAt(page, (int)luaL_optinteger(L, 4, 1));
+		if (page != 0 && !hero)
+			return 0;
+		const bool active = isActive(page, g, v, hero);
+
+		if (g == "coin")
 		{
-			CCLOGERROR("%s not found, using text button", path);
-			auto label = CCLabelTTF::create(fallback, kFallbackFont, targetH);
-			label->setColor(kHeaderColor());
-			node = label;
+			if (page == 0)
+				HudLayer::addCoins((uint32_t)v);
+			else
+				hero->addCoin((uint32_t)v);
 		}
-		node->setPosition(pos);
-		_content->addChild(node);
-		const float pad = 6.0f; // area sentuh sedikit lebih besar dari gambarnya
-		return CCRect(pos.x - w / 2 - pad, pos.y - h / 2 - pad, w + pad * 2, h + pad * 2);
+		else if (g == "ai")
+		{
+			if (page == 0)
+				HudLayer::applyAIDelay(active ? -1 : v);
+		}
+		else if (g == "hp")
+		{
+			if (page == 0)
+				HudLayer::applyHp(active ? 0 : v);
+			else
+				HudLayer::applyHeroHp(hero, active ? 0 : v);
+		}
+		else if (g == "cd" && v >= 0 && v < 9)
+		{
+			if (page == 0)
+				HudLayer::applyNoCD(v, !active);
+			else
+				hero->_modNoCD ^= (1 << v);
+		}
+		else if (g == "td" && v >= 0 && v < 6)
+		{
+			if (page == 0)
+				HudLayer::s_trueDmg[v] = !active;
+			else
+				hero->_modTrueDmg ^= (1 << v);
+		}
+		return 0;
+	}
+
+	// Panah ditekan: kalau fiturnya sedang menyala, nilai baru langsung dipakai.
+	static int luaStep(lua_State *L)
+	{
+		const int page = (int)luaL_checkinteger(L, 1);
+		const std::string g = luaL_checkstring(L, 2);
+		const int v = (int)luaL_checkinteger(L, 3);
+		auto hero = heroAt(page, (int)luaL_optinteger(L, 4, 1));
+		if (g == "ai")
+		{
+			if (page != 0 && hero)
+				hero->_modAiOff = v == 0;
+			else if (page == 0 && HudLayer::s_aiDelay >= 0)
+				HudLayer::applyAIDelay(v);
+		}
+		else if (g == "hp")
+		{
+			if (page == 0 && HudLayer::s_hpChoice != 0)
+				HudLayer::applyHp(v);
+			else if (page != 0 && hero && hero->_modHpChoice != 0)
+				HudLayer::applyHeroHp(hero, v);
+		}
+		return 0;
 	}
 };

@@ -157,8 +157,15 @@ public:
 
 	static void onTimeout(CharacterBase *c)
 	{
-		if (c->_luaBuff)
-			end(c, true);
+		if (!c->_luaBuff)
+			return;
+		// Sedang skill / kena hit: tunda penutupan sampai bebas, supaya "timer > skillNN" tetap jalan.
+		if (c->_luaBuff->endSkill > 0 && c->_state != State::DEAD && !c->isFreeState())
+		{
+			c->schedule(schedule_selector(CharacterBase::luaBuffWait), 0.0f); // cek tiap frame
+			return;
+		}
+		end(c, true);
 	}
 
 	// Akhiri buff: pulihkan animasi, skill, armored, imun, kunci. runEndSkill = jalankan "timer > skillNN".
@@ -169,6 +176,7 @@ public:
 			return;
 		c->_luaBuff = nullptr;
 		c->unschedule(schedule_selector(CharacterBase::luaBuffTimeout));
+		c->unschedule(schedule_selector(CharacterBase::luaBuffWait));
 
 		if (frames(c->_luaXml, def->idle))
 			c->setIdleAction(c->createAnimation(c->idleArray, 5, true, false));

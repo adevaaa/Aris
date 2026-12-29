@@ -178,6 +178,7 @@ public:
 	int					_luaArmored2 = -1;	// Armored2 (#Buff): -1 belum dicek, 0 tidak, 1 ya
 	CCArray*			_luaXml = nullptr;	// XML karakter (dibaca saat buff pertama), dilepas di ~Hero
 	void				luaBuffTimeout(float dt);
+	void				luaBuffWait(float dt);
 	// Pengganti pemanggilan langsung setActionResume() dari XML: memberi kesempatan #Buff menutup buff dulu.
 	void				fireActionResume();
 
