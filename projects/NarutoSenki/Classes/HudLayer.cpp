@@ -403,7 +403,7 @@ void HudLayer::initHeroInterface()
 	gameClock = CCLabelBMFont::create("00:00", Fonts::Default);
 	// Satu baris rapat ke kanan di bawah minimap: [pedang] kill  [tengkorak] dead  timer
 	{
-		const float textHeight = 21.0f;		  // tinggi font timer, kill, dan dead
+		const float textHeight = 16.0f;		  // tinggi font timer, kill, dan dead
 		const float rowY = winHeight - 54;	  // tengah baris
 		const float gap = 4.0f;				  // jarak antar kelompok
 		const float textScale = textHeight / gameClock->getContentSize().height;
