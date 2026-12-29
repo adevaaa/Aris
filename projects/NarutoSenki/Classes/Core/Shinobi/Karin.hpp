@@ -150,6 +150,7 @@ class Karin : public Hero
 				trap->setAnchorPoint(Vec2(0.5f, 0));
 				trap->setMaster(this);
 				trap->setID(trapType, Role::Mon, getGroup(), rootName());
+				trap->_inheritTrueDmg = _lastTrueDmg + _inheritTrueDmg;
 				if (trap->_loadFailed)
 					continue;
 

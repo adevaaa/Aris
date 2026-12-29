@@ -24,5 +24,6 @@ private:
 	void onBGM(Ref *sender);
 	void onShadows(Ref *sender);
 	void refreshShadowButton();
+	void showShadowToast();
 	void onVoice(Ref *sender);
 };

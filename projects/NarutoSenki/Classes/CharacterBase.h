@@ -689,6 +689,8 @@ public:
 	bool _modHpLock = true;
 	int getModTrueDmg(int idx);
 	uint32_t _modTrueDmg = 0;	   // bit 0 = nAttack, 1-5 = Skill1-5 True Damage (Team/Enemy)
+	int _lastTrueDmg = 0;	   // bonus True Damage dari serangan terakhir
+	int _inheritTrueDmg = 0;   // bonus warisan dari pemilik (monster/bullet/trap)
 	uint32_t _modNoCD = 0;		   // bit 0-8 = Skill1-5, Item1-4 tanpa cooldown
 	uint32_t skillCDValue(uint32_t cd, int skillIdx);
 	void setHPValue(uint32_t var, bool isUpdateHpBar = true) {

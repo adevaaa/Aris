@@ -5,6 +5,10 @@
 namespace
 {
 	const char *kShadowFont = "Fonts/njNaruto.ttf";
+	// teks digambar kHD kali lebih besar lalu diperkecil lagi supaya tajam
+	constexpr float kHD = 3.0f;
+	constexpr int kTextTag = 100;
+	constexpr int kToastTag = 101;
 
 	struct ShadowStyle
 	{
@@ -23,6 +27,8 @@ namespace
 		{ccc3(255, 210, 235), ccc3(230, 60, 150), ccc3(70, 5, 40), "Karakter, Flog", nullptr},
 	};
 
+	const ShadowStyle kTitleStyle = {ccc3(255, 255, 255), ccc3(170, 190, 215), ccc3(20, 25, 40), nullptr, nullptr};
+
 	void addCopy(Node *parent, const char *text, float size, const Vec2 &pos, const ccColor3B &color, GLubyte opacity)
 	{
 		auto label = CCLabelTTF::create(text, kShadowFont, size);
@@ -35,7 +41,7 @@ namespace
 	// glow lembut + stroke gelap + gradasi atas-bawah (seperti gambar "Resume")
 	void addFancyText(Node *parent, const char *text, float size, const Vec2 &pos, const ShadowStyle &st)
 	{
-		const float stroke = size > 20 ? 2.0f : 1.2f;
+		const float stroke = (size > 20 * kHD ? 2.0f : 1.2f) * kHD;
 		static const float kDir[8][2] = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}, {.7f, .7f}, {-.7f, .7f}, {.7f, -.7f}, {-.7f, -.7f}};
 
 		for (auto &d : kDir)
@@ -59,6 +65,21 @@ namespace
 			band->setPosition(Vec2(pos.x, pos.y + full.height / 2 - h * (i + 0.5f)));
 			parent->addChild(band);
 		}
+	}
+
+	// pos = titik tengah teks, size = ukuran yang tampil di layar
+	void addHDText(Node *parent, const char *text, float size, const Vec2 &pos, const ShadowStyle &st)
+	{
+		auto node = Node::create();
+		node->setPosition(pos);
+		node->setScale(1.0f / kHD);
+		parent->addChild(node);
+		addFancyText(node, text, size * kHD, Vec2(0, 0), st);
+	}
+
+	float textWidth(const char *text, float size)
+	{
+		return CCLabelTTF::create(text, kShadowFont, size * kHD)->getContentSize().width / kHD;
 	}
 }
 
@@ -116,7 +137,7 @@ bool PauseLayer::init(RenderTexture *snapshoot)
 	soundMenu->setPosition(Vec2(pauseMenu->getPositionX(), pauseMenu->getPositionY() - 80));
 	addChild(soundMenu, 4);
 
-	auto probe = CCLabelTTF::create("Shadows ON", kShadowFont, 19);
+	auto probe = CCLabelTTF::create("Shadows OFF", kShadowFont, 19);
 	auto hit = Sprite::create(); // area sentuh seukuran teks
 	hit->setContentSize(Size(probe->getContentSize().width + 12, probe->getContentSize().height + 8));
 	shadow_btn = MenuItemSprite::create(hit, nullptr, nullptr, this, menu_selector(PauseLayer::onShadows));
@@ -169,27 +190,54 @@ void PauseLayer::onShadows(Ref *sender)
 {
 	MirrorShadow::nextMode();
 	refreshShadowButton();
+	showShadowToast();
 }
 
 void PauseLayer::refreshShadowButton()
 {
-	const ShadowStyle &st = kStyles[MirrorShadow::mode()];
+	const int mode = MirrorShadow::mode();
 	const Size sz = shadow_btn->getContentSize();
-	const float x = sz.width / 2;
 
 	// JANGAN removeAllChildren(): gambar "hit" (normal image) juga child tombol ini.
 	// Kalau ikut terhapus, menekan tombol mengakses pointer mati -> force close.
-	const int kTextTag = 100;
 	shadow_btn->removeChildByTag(kTextTag, true);
 
 	auto text = Node::create();
 	shadow_btn->addChild(text, 1, kTextTag);
 
-	addFancyText(text, "Shadows ON", 19, Vec2(x, sz.height / 2), st);
-	if (st.line1)
-		addFancyText(text, st.line1, 11, Vec2(x, -4), st);
+	// "Shadows" tetap; hanya ON/OFF yang berubah warna mengikuti mode
+	const char *title = "Shadows";
+	const char *state = mode == 0 ? "OFF" : "ON";
+	const float gap = 6;
+	const float titleW = textWidth(title, 19);
+	const float stateW = textWidth(state, 19);
+	const float left = (sz.width - (titleW + gap + stateW)) / 2;
+
+	addHDText(text, title, 19, Vec2(left + titleW / 2, sz.height / 2), kTitleStyle);
+	addHDText(text, state, 19, Vec2(left + titleW + gap + stateW / 2, sz.height / 2), kStyles[mode]);
+}
+
+// keterangan mode: font Arial, tampil 0,9 detik lalu memudar 0,3 detik
+void PauseLayer::showShadowToast()
+{
+	removeChildByTag(kToastTag, true); // tekan cepat: ganti yang lama
+
+	const ShadowStyle &st = kStyles[MirrorShadow::mode()];
+	if (!st.line1)
+		return;
+
+	string info = st.line1;
 	if (st.line2)
-		addFancyText(text, st.line2, 11, Vec2(x, -16), st);
+		info = info + "\n" + st.line2;
+
+	auto label = CCLabelTTF::create(info.c_str(), "Arial", 11 * kHD);
+	label->setScale(1.0f / kHD);
+	label->setHorizontalAlignment(kCCTextAlignmentCenter);
+	label->setAnchorPoint(Vec2(0.5f, 1.0f));
+	label->setPosition(Vec2(shadowMenu->getPositionX(),
+							shadowMenu->getPositionY() - shadow_btn->getContentSize().height / 2));
+	addChild(label, 5, kToastTag);
+	label->runAction(Sequence::create(DelayTime::create(0.9f), FadeOut::create(0.3f), CCRemoveSelf::create(), nullptr));
 }
 
 void PauseLayer::onResume(Ref *sender)

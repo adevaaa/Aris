@@ -1481,7 +1481,7 @@ void CharacterBase::disableHpBar(float dt)
 void CharacterBase::setDamage(CharacterBase *attacker)
 {
 	attacker->_boxHit = true;
-	setDamage(attacker, attacker->_effectType, attacker->_attackValue, _isFlipped);
+	setDamage(attacker, attacker->_effectType, attacker->_attackValue + attacker->_inheritTrueDmg, _isFlipped);
 }
 
 void CharacterBase::setDamage(CharacterBase *attacker, const string &effectType, int attackValue, bool isFlipped)
@@ -3125,6 +3125,7 @@ void CharacterBase::setBullet(const string &requestedBullet)
 
 	auto bullet = Bullet::create();
 	bullet->setID(resName, Role::Bullet, _group, rootName());
+	bullet->_inheritTrueDmg = _lastTrueDmg + _inheritTrueDmg;
 	if (bullet->_loadFailed)
 		return;
 	if (aiName != requestedBullet)
@@ -3217,6 +3218,7 @@ void CharacterBase::setBulletGroup(float dt)
 		float rangeX = 0;
 
 		bullet->setID("HugeSRK", Role::Bullet, _group, rootName());
+		bullet->_inheritTrueDmg = _lastTrueDmg + _inheritTrueDmg;
 		if (bullet->_loadFailed)
 			continue;
 		rangeX = 76;
@@ -3570,6 +3572,7 @@ void CharacterBase::setMon(const string &requestedMon)
 
 	auto monster = Monster::create();
 	monster->setID(resName, Role::Mon, _group, folder);
+	monster->_inheritTrueDmg = _lastTrueDmg + _inheritTrueDmg;
 	if (monster->_loadFailed)
 		return;
 	if (aiName != requestedMon)
@@ -3980,10 +3983,12 @@ void CharacterBase::setMonPer(float dt)
 	if (formName() == HeroEnum::Deidara)
 	{
 		monster->setID("Spider", Role::Mon, _group, rootName());
+		monster->_inheritTrueDmg = _lastTrueDmg + _inheritTrueDmg;
 	}
 	else if (formName() == HeroEnum::Sai)
 	{
 		monster->setID("Mouse", Role::Mon, _group, rootName());
+		monster->_inheritTrueDmg = _lastTrueDmg + _inheritTrueDmg;
 		setSound("Audio/Sai/ink_mouse.ogg");
 	}
 
@@ -4055,6 +4060,7 @@ void CharacterBase::setTrap(const string &requestedTrap)
 					auto trap = Bullet::create();
 					trap->_master = this;
 					trap->setID(trapName, Role::Mon, _group, rootName());
+					trap->_inheritTrueDmg = _lastTrueDmg + _inheritTrueDmg;
 					if (trap->_loadFailed)
 						continue;
 					trap->setAnchorPoint(Vec2(0.5, 0));
@@ -4071,6 +4077,7 @@ void CharacterBase::setTrap(const string &requestedTrap)
 						auto trap = Bullet::create();
 						trap->_master = this;
 						trap->setID(trapName, Role::Mon, _group, rootName());
+						trap->_inheritTrueDmg = _lastTrueDmg + _inheritTrueDmg;
 						if (trap->_loadFailed)
 							continue;
 						trap->setAnchorPoint(Vec2(0.5, 0));
@@ -4086,6 +4093,7 @@ void CharacterBase::setTrap(const string &requestedTrap)
 					auto trap = Bullet::create();
 					trap->_master = this;
 					trap->setID(trapName, Role::Mon, _group, rootName());
+					trap->_inheritTrueDmg = _lastTrueDmg + _inheritTrueDmg;
 					if (trap->_loadFailed)
 						continue;
 					trap->setAnchorPoint(Vec2(0.5, 0));
@@ -4108,6 +4116,7 @@ void CharacterBase::setTrap(const string &requestedTrap)
 						auto trap = Bullet::create();
 						trap->_master = this;
 						trap->setID(trapName, Role::Mon, _group, rootName());
+						trap->_inheritTrueDmg = _lastTrueDmg + _inheritTrueDmg;
 						if (trap->_loadFailed)
 							continue;
 						trap->setPosition(Vec2(getPositionX() + (_isFlipped ? -112 : 112), getPositionY() + (48 - i * 24)));
@@ -4124,6 +4133,7 @@ void CharacterBase::setTrap(const string &requestedTrap)
 						auto trap = Bullet::create();
 						trap->_master = this;
 						trap->setID(trapName, Role::Mon, _group, rootName());
+						trap->_inheritTrueDmg = _lastTrueDmg + _inheritTrueDmg;
 						if (trap->_loadFailed)
 							continue;
 						trap->setPosition(Vec2(getPositionX() + (_isFlipped ? -80 : 80), getPositionY() + (32 - i * 24)));
@@ -4138,6 +4148,7 @@ void CharacterBase::setTrap(const string &requestedTrap)
 					auto trap = Bullet::create();
 					trap->_master = this;
 					trap->setID(trapName, Role::Mon, _group, rootName());
+					trap->_inheritTrueDmg = _lastTrueDmg + _inheritTrueDmg;
 					if (trap->_loadFailed)
 						continue;
 					trap->setPosition(Vec2(getPositionX() + (_isFlipped ? -48 : 48), getPositionY() + 22));
@@ -4163,6 +4174,7 @@ void CharacterBase::setTrap(const string &requestedTrap)
 					auto trap = Monster::create();
 					trap->setMaster(this);
 					trap->setID(trapName, Role::Mon, getGroup(), rootName());
+					trap->_inheritTrueDmg = _lastTrueDmg + _inheritTrueDmg;
 					if (trap->_loadFailed)
 						continue;
 					trap->setPosition(Vec2(hero->getPositionX(), hero->getPositionY()));
@@ -4182,6 +4194,7 @@ void CharacterBase::setTrap(const string &requestedTrap)
 			trap->setAnchorPoint(Vec2(0.5f, 0));
 			trap->setMaster(this);
 			trap->setID(trapName, Role::Mon, getGroup(), rootName());
+			trap->_inheritTrueDmg = _lastTrueDmg + _inheritTrueDmg;
 			if (trap->_loadFailed)
 				continue;
 
@@ -4516,7 +4529,7 @@ void CharacterBase::attack(ABType type)
 	switch (type)
 	{
 	case NAttack:
-		_attackValue = getNAttackValue() + getModTrueDmg(0);
+		_attackValue = getNAttackValue() + (_lastTrueDmg = getModTrueDmg(0));
 		_attackType = _nAttackType;
 		_attackRangeX = _nAttackRangeX;
 		_attackRangeY = _nAttackRangeY;
@@ -4529,7 +4542,7 @@ void CharacterBase::attack(ABType type)
 				getGameLayer()->getHudLayer()->skill1Button->click();
 		}
 
-		_attackValue = getSAttackValue1() + getModTrueDmg(1);
+		_attackValue = getSAttackValue1() + (_lastTrueDmg = getModTrueDmg(1));
 		_attackType = _sAttackType1;
 		_attackRangeX = _sAttackRangeX1;
 		_attackRangeY = _sAttackRangeY1;
@@ -4542,7 +4555,7 @@ void CharacterBase::attack(ABType type)
 				getGameLayer()->getHudLayer()->skill2Button->click();
 		}
 
-		_attackValue = getSAttackValue2() + getModTrueDmg(2);
+		_attackValue = getSAttackValue2() + (_lastTrueDmg = getModTrueDmg(2));
 		_attackType = _sAttackType2;
 		_attackRangeX = _sAttackRangeX2;
 		_attackRangeY = _sAttackRangeY2;
@@ -4555,7 +4568,7 @@ void CharacterBase::attack(ABType type)
 				getGameLayer()->getHudLayer()->skill3Button->click();
 		}
 
-		_attackValue = getSAttackValue3() + getModTrueDmg(3);
+		_attackValue = getSAttackValue3() + (_lastTrueDmg = getModTrueDmg(3));
 		_attackType = _sAttackType3;
 		_attackRangeX = _sAttackRangeX3;
 		_attackRangeY = _sAttackRangeY3;
@@ -4583,7 +4596,7 @@ void CharacterBase::attack(ABType type)
 				getGameLayer()->setCKRLose(false);
 		}
 
-		_attackValue = getSAttackValue4() + getModTrueDmg(4);
+		_attackValue = getSAttackValue4() + (_lastTrueDmg = getModTrueDmg(4));
 		_attackType = _sAttackType4;
 		_attackRangeX = _sAttackRangeX4;
 		_attackRangeY = _sAttackRangeY4;
@@ -4611,7 +4624,7 @@ void CharacterBase::attack(ABType type)
 				getGameLayer()->setCKRLose(true);
 		}
 
-		_attackValue = getSAttackValue5() + getModTrueDmg(5);
+		_attackValue = getSAttackValue5() + (_lastTrueDmg = getModTrueDmg(5));
 		_attackType = _sAttackType5;
 		_attackRangeX = _sAttackRangeX5;
 		_attackRangeY = _sAttackRangeY5;

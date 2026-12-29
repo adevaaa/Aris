@@ -176,6 +176,7 @@ class Shikamaru : public Hero
 						auto trap = Monster::create();
 						trap->setMaster(this);
 						trap->setID(trapType, Role::Mon, getGroup(), rootName());
+						trap->_inheritTrueDmg = _lastTrueDmg + _inheritTrueDmg;
 						if (trap->_loadFailed)
 							continue;
 						trap->setPosition(Vec2(hero->getPositionX(), hero->getPositionY()));
