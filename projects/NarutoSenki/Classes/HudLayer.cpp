@@ -401,10 +401,34 @@ void HudLayer::initHeroInterface()
 	addChild(expLabel, 5000);
 
 	gameClock = CCLabelBMFont::create("00:00", Fonts::Default);
-	// Timer di sebelah kanan jumlah mati (ikon tengkorak); jarak 14 cukup untuk angka 2 digit
-	gameClock->setAnchorPoint(Vec2(0, 1));
-	gameClock->setScale(0.3f);
-	gameClock->setPosition(Vec2(deadLabel->getPositionX() + 14, deadLabel->getPositionY()));
+	// Satu baris rapat ke kanan di bawah minimap: [pedang] kill  [tengkorak] dead  timer
+	{
+		const float textHeight = 21.0f;		  // tinggi font timer, kill, dan dead
+		const float rowY = winHeight - 54;	  // tengah baris
+		const float gap = 4.0f;				  // jarak antar kelompok
+		const float textScale = textHeight / gameClock->getContentSize().height;
+
+		gameClock->setScale(textScale);
+		gameClock->setAnchorPoint(Vec2(1, 0.5f));
+		gameClock->setPosition(Vec2(winWidth - 2, rowY));
+
+		// Disusun dari kanan ke kiri; ruang angka disiapkan untuk 2 digit
+		float x = winWidth - 2 - gameClock->getContentSize().width * textScale - gap;
+		auto place = [&](Sprite *icon, CCLabelBMFont *label) {
+			label->setScale(textScale);
+			label->setString("00");
+			x -= label->getContentSize().width * textScale;
+			label->setString("0");
+			label->setAnchorPoint(Vec2(0, 0.5f));
+			label->setPosition(Vec2(x, rowY));
+			x -= icon->getContentSize().width + 1;
+			icon->setAnchorPoint(Vec2(0, 0.5f));
+			icon->setPosition(Vec2(x, rowY));
+			x -= gap;
+		};
+		place(deadIcon, deadLabel);
+		place(killIcon, killLabel);
+	}
 	addChild(gameClock, 5000);
 
 	coinLabel = CCLabelBMFont::create(currentPlayer->getCoin_Value().asString().c_str(), Fonts::Arial);
