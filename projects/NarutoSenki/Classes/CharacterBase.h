@@ -22,7 +22,8 @@ enum class State : uint16_t
 	KNOCKDOWN,
 	FLOAT,
 	JUMP,
-	AIRHURT
+	AIRHURT,
+	SPAWN		// memainkan <action name="Spawn">
 };
 
 class HPBar;
@@ -181,6 +182,11 @@ public:
 	void				luaBuffWait(float dt);
 	// Pengganti pemanggilan langsung setActionResume() dari XML: memberi kesempatan #Buff menutup buff dulu.
 	void				fireActionResume();
+
+	// <action name="Spawn">: diputar saat masuk match / hidup kembali. Tanpa action itu -> idle().
+	void				playSpawn();
+	void				finishSpawn();
+	CCArray*			spawnArray = nullptr;
 
 
 	HPBar*				_hpBar;
@@ -616,6 +622,20 @@ protected:
 	bool				checkRetri();
 	void				stepOn();
 	void				changeSide(Vec2 sp);
+	void				applySide(Vec2 sp);
+
+public:
+	// <e type="setControl">unlock|lock</e>: arah hadap bisa diganti di tengah action
+	void				setControl(const string &arg);
+	void				stopAllActions() override;
+
+private:
+	void				updateControl();
+	bool				isAttackState();
+	bool				_controlUnlocked = false;
+	int					_pendingSide = 0; // -1 kiri, 1 kanan; dari changeSide() saat nAttack
+
+protected:
 
 	inline void			autoFlip(CharacterBase* attacker);
 

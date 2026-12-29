@@ -25,6 +25,7 @@ public:
 
 	~Hero()
 	{
+		CC_SAFE_RELEASE(spawnArray);
 		CC_SAFE_RELEASE(idleArray);
 		CC_SAFE_RELEASE(walkArray);
 		CC_SAFE_RELEASE(deadArray);
@@ -85,7 +86,11 @@ public:
 			}
 		}
 		CCArray *animationArray = CCArray::create();
-		KTools::readXMLToArray(fpath, animationArray);
+		CCArray *spawnFrames = nullptr;
+		KTools::readXMLToArray(fpath, animationArray, false, &spawnFrames);
+		CC_SAFE_RETAIN(spawnFrames);
+		CC_SAFE_RELEASE(spawnArray);
+		spawnArray = spawnFrames;
 		applyDisplaySize(animationArray);
 
 		// init
@@ -506,7 +511,7 @@ public:
 					_isFlipped = true;
 				}
 			}
-			idle();
+			playSpawn();
 			if (rebornSprite)
 			{
 				unschedule(schedule_selector(Hero::countDown));
@@ -624,6 +629,9 @@ public:
 	{
 		// AI Enemy / AI Team dimatikan dari Mod Menu: diam di tempat.
 		// Karakter pemain beserta clone/summon-nya dan guardian tidak terpengaruh.
+		if (_state == State::SPAWN)
+			return;
+
 		auto me = getGameLayer()->currentPlayer;
 		if (me && this != me && _master != me && !isGuardian())
 		{

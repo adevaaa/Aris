@@ -315,6 +315,8 @@ void GameLayer::onGameStart(float dt)
 	{
 		// NOTE: Resume movement speed
 		hero->setWalkSpeed(hero->_originSpeed);
+		if (hero->isPlayerOrCom())
+			hero->playSpawn();
 		if (hero->isCom())
 			hero->doAI();
 	}

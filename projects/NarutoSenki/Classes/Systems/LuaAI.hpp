@@ -190,7 +190,7 @@ ActionButton *luaAISkillButton(int n)
 }
 
 const char *const kLuaAIStates[] = {"DEAD", "IDLE", "WALK", "NATTACK", "SATTACK", "OATTACK", "O2ATTACK",
-									"HURT", "KNOCKDOWN", "FLOAT", "JUMP", "AIRHURT"};
+									"HURT", "KNOCKDOWN", "FLOAT", "JUMP", "AIRHURT", "SPAWN"};
 
 // tabel per-unit untuk properti bebas yang dibuat Lua (self.originNAttackType = ...)
 void luaAIPushStore(lua_State *L, CharacterBase *c, bool create)

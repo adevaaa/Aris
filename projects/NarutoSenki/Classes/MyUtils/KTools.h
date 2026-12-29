@@ -9,7 +9,7 @@
 class KTools
 {
 public:
-	static bool readXMLToArray(const string &filePath, CCArray *&array, bool toast = false);
+	static bool readXMLToArray(const string &filePath, CCArray *&array, bool toast = false, CCArray **spawnFrames = nullptr);
 	// Cek data XML unit (mon/bullet) cukup lengkap: tiap indeks aksi ada dan berisi data + frame.
 	// Kalau tidak, tampilkan pesan lalu return false (pemanggil membatalkan unit, tidak crash).
 	static bool validateUnitXml(const string &filePath, CCArray *array, std::initializer_list<int> actionIndexes, bool toast = false);

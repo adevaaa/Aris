@@ -86,7 +86,7 @@ bool KTools::validateUnitXml(const string &filePath, CCArray *array, std::initia
 	return ok;
 }
 
-bool KTools::readXMLToArray(const string &filePath, CCArray *&array, bool toast)
+bool KTools::readXMLToArray(const string &filePath, CCArray *&array, bool toast, CCArray **spawnFrames)
 {
 	unsigned long nSize;
 	auto data = (const char *)FileUtils::sharedFileUtils()->getFileData(filePath.c_str(), "r", &nSize);
@@ -171,7 +171,15 @@ bool KTools::readXMLToArray(const string &filePath, CCArray *&array, bool toast)
 		actionArray->addObject(actionData);
 		actionArray->addObject(actionFrame);
 
-		array->addObject(actionArray);
+		// "Spawn" dikenali lewat NAMA dan disimpan terpisah, supaya urutan action lain tidak bergeser.
+		const char *actionName = actionEle->Attribute("name");
+		if (actionName && is_same(actionName, "Spawn"))
+		{
+			if (spawnFrames)
+				*spawnFrames = actionFrame;
+		}
+		else
+			array->addObject(actionArray);
 		actionEle = actionEle->NextSiblingElement();
 	}
 

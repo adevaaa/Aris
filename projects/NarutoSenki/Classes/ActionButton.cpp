@@ -1,6 +1,7 @@
 #include "ActionButton.h"
 #include "CharacterBase.h"
 #include "HudLayer.h"
+#include "GameLayer.h"
 
 // Indeks tombol untuk HudLayer::s_noCD: 0-4 = skill01-05, 5-8 = item1-4. -1 = bukan tombol CD.
 bool ActionButton::isNoCD()
@@ -117,6 +118,11 @@ void ActionButton::ccTouchEnded(Touch *touch, Event *event)
 
 void ActionButton::click()
 {
+	// Selama animasi Spawn tombol diabaikan, supaya cooldown / CKR tidak terpakai.
+	auto player = getGameLayer() ? getGameLayer()->currentPlayer : nullptr;
+	if (player && player->getState() == State::SPAWN)
+		return;
+
 	if (_delegate && isCanClick())
 	{
 		if (!_isDoubleSkill)

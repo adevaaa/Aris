@@ -144,6 +144,7 @@ public:
 			if (getGameLayer()->viewChar == c)
 				getGameLayer()->viewChar = newChar;
 			newChar->setWalkSpeed(224);
+			newChar->playSpawn();
 			newChar->setGearArray(c->getGearArray());
 			newChar->changeHPbar();
 			newChar->updateDataByLVOnly();

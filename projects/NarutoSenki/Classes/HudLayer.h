@@ -116,6 +116,8 @@ public:
 
 	void JoyStickRelease();
 	void JoyStickUpdate(Vec2 direction);
+	// arah kiri/kanan joystick yang sedang ditahan (0 = dilepas)
+	float getJoyDirX() const { return _joyHeld ? _joyDirX : 0.0f; }
 	Sprite *openingSprite;
 
 	Sprite *createReport(const string &slayer, const string &dead, float &length);
@@ -196,6 +198,7 @@ private:
 	Layer *_scoreBoardLayer = nullptr;
 	float _idleTime = 0;
 	bool _joyHeld = false;
+	float _joyDirX = 0;
 	bool _atkHeld = false;
 	bool _autoAIOn = false;
 	void disableAutoAI();

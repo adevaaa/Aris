@@ -330,6 +330,8 @@ void CharacterBase::visit()
 
 void CharacterBase::update(float dt)
 {
+	updateControl();
+
 	// Armored2 (#Buff): kebal crowd control selama buff TIDAK aktif; dijaga tiap frame supaya reset _isArmored lain tidak menghapusnya.
 	if (_luaArmored2 < 0)
 	{
@@ -494,6 +496,9 @@ void CharacterBase::acceptAttack(Ref *object)
 {
 	auto attacker = (CharacterBase *)object;
 	bool isCannotMiss = false;
+
+	if (_state == State::SPAWN) // kebal selama animasi Spawn
+		return;
 
 	if (!onAcceptAttack(attacker))
 		return;
@@ -1102,6 +1107,7 @@ FiniteTimeAction *CharacterBase::createAnimation(CCArray *ationArray, uint8_t fp
 	FiniteTimeAction *seq;
 	Ref *tObject;
 	bool hasContinue = false; // action ini punya <e type="setContinue">
+	bool hasControl = false;  // action ini punya <e type="setControl">
 
 
 	CCARRAY_FOREACH(ationArray, tObject)
@@ -1252,6 +1258,12 @@ FiniteTimeAction *CharacterBase::createAnimation(CCArray *ationArray, uint8_t fp
 					// auto call = CallFunc::create(std::bind(&CharacterBase::setFontEffect, this, valueVector));
 					// list.pushBack(call);
 				}
+				else if (key == "setControl")
+				{
+					hasControl = true;
+					auto call = CallFunc::create(std::bind(&CharacterBase::setControl, this, keyValue));
+					list.pushBack(call);
+				}
 				else if (key == "setBuff")
 				{
 					int buffValue = dic->valueForKey(key)->intValue();
@@ -1332,6 +1344,10 @@ FiniteTimeAction *CharacterBase::createAnimation(CCArray *ationArray, uint8_t fp
 		tempAction = Animate::create(tempAnimation);
 		list.pushBack(tempAction);
 	}
+
+	// kunci lagi saat action selesai (sebelum idle / aksi lanjutan)
+	if (hasControl && !isLoop)
+		list.pushBack(CallFunc::create([this]() { _controlUnlocked = false; }));
 
 	if (isLoop)
 	{
@@ -1789,7 +1805,7 @@ void CharacterBase::setSkillEffect(const string &type)
 
 void CharacterBase::setItem(ABType type)
 {
-	if (_isControlled)
+	if (_isControlled || _state == State::SPAWN)
 		return;
 
 	if (formName() == HeroEnum::Kankuro ||
@@ -1930,7 +1946,7 @@ bool CharacterBase::setGear(GearType type)
 
 void CharacterBase::useGear(GearType type)
 {
-	if (_isControlled)
+	if (_isControlled || _state == State::SPAWN)
 		return;
 
 	if (type == GearType::Gear00)
@@ -3195,6 +3211,32 @@ void CharacterBase::luaBuffWait(float dt)
 	BuffSystem::onTimeout(this);
 }
 
+void CharacterBase::playSpawn()
+{
+	if (!spawnArray || spawnArray->count() == 0 || _state == State::DEAD)
+	{
+		idle();
+		return;
+	}
+	auto animation = createAnimation(spawnArray, 10, false, false);
+	if (!animation)
+	{
+		idle();
+		return;
+	}
+	stopAllActions();
+	_state = State::SPAWN;
+	runAction(Sequence::create(animation, CallFunc::create(std::bind(&CharacterBase::finishSpawn, this)), nullptr));
+}
+
+void CharacterBase::finishSpawn()
+{
+	if (_state != State::SPAWN)
+		return;
+	_state = State::WALK; // supaya idle() dijalankan penuh
+	idle();
+}
+
 void CharacterBase::fireActionResume()
 {
 	if (BuffSystem::onActionResume(this))
@@ -4387,6 +4429,9 @@ int CharacterBase::getModTrueDmg(int idx)
 
 void CharacterBase::attack(ABType type)
 {
+	if (_state == State::SPAWN)
+		return;
+
 	// AiCompat.lua (#Clone): lock / unlock / Skills = Lock
 	if (SummonSystem::isSkillLocked(this, type))
 		return;
@@ -4666,7 +4711,7 @@ bool CharacterBase::checkHasMovement()
 
 void CharacterBase::idle()
 {
-	if (_state != State::IDLE && _state != State::DEAD)
+	if (_state != State::IDLE && _state != State::DEAD && _state != State::SPAWN)
 	{
 		_state = State::IDLE;
 		stopAllActions();
@@ -4713,7 +4758,7 @@ void CharacterBase::idle()
 
 void CharacterBase::walk(Vec2 direction)
 {
-	if (_state == State::IDLE || _state == State::WALK || (_state == State::NATTACK && isNotPlayer()))
+	if (_state == State::IDLE || _state == State::WALK || (_state == State::NATTACK && !isPlayerOrCom()))
 	{
 		isHurtingTower = false;
 
@@ -5848,7 +5893,66 @@ bool CharacterBase::checkRetri()
 	return false;
 }
 
+bool CharacterBase::isAttackState()
+{
+	return _state == State::NATTACK || _state == State::SATTACK ||
+		   _state == State::OATTACK || _state == State::O2ATTACK;
+}
+
+void CharacterBase::setControl(const string &arg)
+{
+	if (arg == "unlock")
+		_controlUnlocked = true;
+	else if (arg == "lock")
+		_controlUnlocked = false;
+	else
+		CCLOG("setControl: '%s' tidak dikenal (unlock / lock)", arg.c_str());
+}
+
+// Semua pergantian / pemutusan action lewat sini, jadi kontrol otomatis terkunci lagi
+void CharacterBase::stopAllActions()
+{
+	_controlUnlocked = false;
+	Sprite::stopAllActions();
+
+	if (_pendingSide != 0)
+	{
+		if (_state == State::NATTACK || _state == State::IDLE || _state == State::WALK)
+			applySide(Vec2((float)_pendingSide, 0));
+		_pendingSide = 0;
+	}
+}
+
+void CharacterBase::updateControl()
+{
+	if (!_controlUnlocked || _state == State::DEAD)
+		return;
+
+	float dx = 0;
+	auto gameLayer = getGameLayer();
+	if (gameLayer->currentPlayer == this && !_isAI)
+		dx = gameLayer->getHudLayer()->getJoyDirX();
+	else if (_mainTarget && _mainTarget->getState() != State::DEAD)
+		dx = _mainTarget->getPositionX() - getPositionX();
+
+	if (dx != 0 && (dx < 0) != _isFlipped)
+		applySide(Vec2(dx, 0));
+}
+
+// Dipanggil AI. Saat menyerang, arah hadap tidak boleh berubah.
 void CharacterBase::changeSide(Vec2 sp)
+{
+	if (isPlayerOrCom() && isAttackState())
+	{
+		// nAttack masih boleh disambung skill: arah diterapkan saat action berganti
+		if (_state == State::NATTACK && sp.x != 0)
+			_pendingSide = sp.x > 0 ? 1 : -1;
+		return;
+	}
+	applySide(sp);
+}
+
+void CharacterBase::applySide(Vec2 sp)
 {
 	if (sp.x > 0)
 	{
@@ -5860,6 +5964,8 @@ void CharacterBase::changeSide(Vec2 sp)
 		setFlipX(true);
 		_isFlipped = true;
 	}
+	if (_healBuffEffect)
+		_healBuffEffect->setFlipX(_isFlipped);
 
 	if (formName() == HeroEnum::Itachi || formName() == HeroEnum::ImmortalSasuke)
 	{

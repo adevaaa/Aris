@@ -80,32 +80,41 @@ public:
 private:
 	static void init()
 	{
+		// Animasi tambahan di posisi karakter. Berlaku untuk semua karakter yang punya
+		// frame <nama>_Extern_01, <nama>_Extern_02, dst. Tanpa frame itu: tidak terjadi apa-apa.
 		on(Command::addExtern, [](CharacterBase *thiz)
 		   {
 			   Vector<SpriteFrame *> spriteFrames;
 
-			   if (thiz->formName() == HeroEnum::Tenten)
+			   // ambil frame berurutan sampai nomor berikutnya tidak ada
+			   for (int i = 1;; i++)
 			   {
-				   int i = 1;
-				   while (i < 11)
-				   {
-					   auto frame = getSpriteFrame("Tenten_Extern_0{}", i);
-					   spriteFrames.pushBack(frame);
-					   i += 1;
-				   }
+				   auto frame = getSpriteFrame(format("{}_Extern_{:02}", thiz->getName(), i).c_str());
+				   // penamaan lama: frame ke-10 dan seterusnya bernama _010, _011, ...
+				   if (!frame && i >= 10)
+					   frame = getSpriteFrame(format("{}_Extern_0{}", thiz->getName(), i).c_str());
+				   if (!frame)
+					   break;
+				   spriteFrames.pushBack(frame);
 			   }
 
-			   auto tempAnimation = Animation::createWithSpriteFrames(spriteFrames, 0.1f);
-			   auto tempAction = Animate::create(tempAnimation);
+			   if (spriteFrames.empty())
+			   {
+				   CCLOG("addExtern: tidak ada frame %s_Extern_01", thiz->getName().c_str());
+				   return;
+			   }
 
-			   auto tempChar = Sprite::createWithSpriteFrameName(format("{}_Extern_01", thiz->getName()).c_str());
+			   auto animation = Animation::createWithSpriteFrames(spriteFrames, 0.1f);
+
+			   auto tempChar = Sprite::createWithSpriteFrame(spriteFrames.at(0));
 			   tempChar->setAnchorPoint(Vec2(0.5f, 0));
 			   tempChar->setPosition(thiz->getPosition());
 			   getGameLayer()->addChild(tempChar, -thiz->_originY);
 
-			   auto call = CallFunc::create(std::bind(&CharacterBase::disableShadow, thiz, tempChar));
-			   auto seq = newSequence(tempAction, call);
-			   tempChar->runAction(seq);
+			   // hapus sprite setelah animasi selesai
+			   auto remove = CallFunc::create([tempChar]()
+											  { tempChar->removeFromParent(); });
+			   tempChar->runAction(newSequence(Animate::create(animation), remove));
 		   });
 		on(Command::addHP, [](CharacterBase *thiz)
 		   {

@@ -202,6 +202,7 @@ void HudLayer::JoyStickRelease()
 void HudLayer::JoyStickUpdate(Vec2 direction)
 {
 	_joyHeld = true;
+	_joyDirX = direction.x;
 	onPlayerInput();
 	if (_autoAIOn && s_aiDelay == 0)
 		return; // AI Mode 0s: pemain langsung digantikan AI, input diabaikan
