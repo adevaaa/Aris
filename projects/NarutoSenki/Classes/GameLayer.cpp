@@ -531,7 +531,13 @@ void GameLayer::updateViewPoint(float dt)
 
 	// getaran layar: digeser acak dari posisi kamera, HUD tidak ikut
 	if (_shakeXTime > 0 && (_shakeXTime -= dt) > 0)
-		pos.x += CCRANDOM_MINUS1_1() * _shakeX;
+	{
+		// jangan sampai getaran menggeser kamera melewati tepi map
+		const float base = winSize.width / 2 - A.x * (1 - z);
+		const float minX = base - (mapW - winSize.width / (2 * z)) * z;
+		const float maxX = base - winSize.width / 2;
+		pos.x = MAX(minX, MIN(maxX, pos.x + CCRANDOM_MINUS1_1() * _shakeX));
+	}
 	else
 		_shakeX = 0;
 	if (_shakeYTime > 0 && (_shakeYTime -= dt) > 0)

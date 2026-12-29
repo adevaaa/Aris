@@ -3058,7 +3058,7 @@ void CharacterBase::stopMove(float dt)
 	}
 }
 
-// format: "kekuatan,durasi", durasi dalam 1/100 detik (sama dengan stopJump)
+// format: "kekuatan,durasi", durasi dalam 1/10 detik: "8,1.2" = 0,12 detik
 void CharacterBase::setShake(const string &arg, bool shakeX, bool shakeY)
 {
 	float strength = 0, duration = 0;
@@ -3067,7 +3067,8 @@ void CharacterBase::setShake(const string &arg, bool shakeX, bool shakeY)
 		CCLOG("[setShake] %s: format salah '%s'", getName().c_str(), arg.c_str());
 		return;
 	}
-	getGameLayer()->setShake(shakeX ? strength : 0, shakeY ? strength : 0, duration / 100.0f);
+	const float amplitude = strength * 4.5f; // kekuatan 8 = geser sampai 36 satuan
+	getGameLayer()->setShake(shakeX ? amplitude : 0, shakeY ? amplitude : 0, duration / 10.0f);
 }
 
 void CharacterBase::setDShake(const string &arg, bool shakeX, bool shakeY)

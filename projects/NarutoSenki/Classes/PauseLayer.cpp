@@ -19,7 +19,7 @@ namespace
 	// urutan sama dengan MirrorShadow::kModeMask
 	const ShadowStyle kStyles[] = {
 		{ccc3(220, 220, 220), ccc3(110, 110, 110), ccc3(35, 35, 35), nullptr, nullptr},
-		{ccc3(255, 232, 140), ccc3(240, 105, 45), ccc3(65, 22, 5), "Semua", nullptr},
+		{ccc3(255, 255, 255), ccc3(255, 255, 255), ccc3(65, 22, 5), "Semua", nullptr},
 		{ccc3(215, 255, 150), ccc3(40, 165, 60), ccc3(8, 50, 15), "Karakter", nullptr},
 		{ccc3(180, 240, 255), ccc3(40, 110, 230), ccc3(8, 25, 70), "Karakter, Mon, Bullet", nullptr},
 		{ccc3(235, 200, 255), ccc3(140, 60, 210), ccc3(40, 8, 65), "Karakter, Mon, Bullet,", "Kugutsu, Kuchiyose"},
@@ -27,7 +27,7 @@ namespace
 		{ccc3(255, 210, 235), ccc3(230, 60, 150), ccc3(70, 5, 40), "Karakter, Flog", nullptr},
 	};
 
-	const ShadowStyle kTitleStyle = {ccc3(255, 255, 255), ccc3(170, 190, 215), ccc3(20, 25, 40), nullptr, nullptr};
+	const ShadowStyle kTitleStyle = {ccc3(255, 238, 155), ccc3(245, 125, 40), ccc3(15, 8, 4), nullptr, nullptr}; // seperti "Resume"
 
 	void addCopy(Node *parent, const char *text, float size, const Vec2 &pos, const ccColor3B &color, GLubyte opacity)
 	{
@@ -38,16 +38,14 @@ namespace
 		parent->addChild(label);
 	}
 
-	// glow lembut + stroke gelap + gradasi atas-bawah (seperti gambar "Resume")
+	// stroke hitam + gradasi atas-bawah (seperti gambar "Resume")
 	void addFancyText(Node *parent, const char *text, float size, const Vec2 &pos, const ShadowStyle &st)
 	{
-		const float stroke = (size > 20 * kHD ? 2.0f : 1.2f) * kHD;
+		const float stroke = 1.8f * kHD;
 		static const float kDir[8][2] = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}, {.7f, .7f}, {-.7f, .7f}, {.7f, -.7f}, {-.7f, -.7f}};
 
 		for (auto &d : kDir)
-			addCopy(parent, text, size, Vec2(pos.x + d[0] * stroke * 2, pos.y + d[1] * stroke * 2), st.bottom, 35);
-		for (auto &d : kDir)
-			addCopy(parent, text, size, Vec2(pos.x + d[0] * stroke, pos.y + d[1] * stroke), st.stroke, 255);
+			addCopy(parent, text, size, Vec2(pos.x + d[0] * stroke, pos.y + d[1] * stroke), kTitleStyle.stroke, 255);
 
 		// gradasi: teks dipotong menjadi pita mendatar, tiap pita punya warna sendiri
 		const int kBands = 12;
@@ -208,7 +206,7 @@ void PauseLayer::refreshShadowButton()
 	// "Shadows" tetap; hanya ON/OFF yang berubah warna mengikuti mode
 	const char *title = "Shadows";
 	const char *state = mode == 0 ? "OFF" : "ON";
-	const float gap = 6;
+	const float gap = 12;
 	const float titleW = textWidth(title, 19);
 	const float stateW = textWidth(state, 19);
 	const float left = (sz.width - (titleW + gap + stateW)) / 2;
