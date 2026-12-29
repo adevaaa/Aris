@@ -15,6 +15,7 @@ namespace Command
 	mk_const(reInvisible);
 	mk_const(setTransport2);
 	mk_const(setTransport);
+	mk_const(setTransport3);
 	mk_const(reTransport);
 	mk_const(setDead);
 	mk_const(findTarget);
@@ -225,6 +226,53 @@ private:
 					   thiz->_isFlipped = false;
 				   }
 			   }
+
+			   if (thiz->formName() == HeroEnum::Sakura)
+			   {
+				   float posY = thiz->getPositionY();
+				   if (!thiz->_originY)
+				   {
+					   if (posY == 0)
+						   posY = 0.1f;
+					   thiz->_originY = posY;
+				   }
+				   thiz->setPosition(Vec2(thiz->getPositionX(), thiz->getPositionY() + 64));
+				   return;
+			   }
+			   else
+			   {
+				   if (thiz->_markPoint.x != 0)
+				   {
+					   thiz->_startPoint = Vec2(tsPosX, tsPosY);
+					   tsPosX = thiz->_markPoint.x;
+					   tsPosY = thiz->_markPoint.y;
+					   thiz->_markPoint = Vec2(0, 0);
+				   }
+				   else if (thiz->_startPoint.x != 0)
+				   {
+					   tsPosX = thiz->_startPoint.x;
+					   tsPosY = thiz->_startPoint.y;
+					   thiz->_startPoint = Vec2(0, 0);
+				   }
+			   }
+
+			   thiz->setPosition(Vec2(tsPosX, tsPosY));
+			   CCNotificationCenter::sharedNotificationCenter()->postNotification("updateMap", thiz);
+
+			   if (!AiCompat::behaviorIs(thiz->getName(), SkillEnum::Yominuma))
+			   {
+				   getGameLayer()->reorderChild(thiz, -tsPosY);
+			   }
+		   });
+		// sama seperti setTransport, tetapi arah hadap tidak diubah
+		on(Command::setTransport3, [](CharacterBase *thiz)
+		   {
+			   int tsPosX = thiz->getPositionX();
+			   int tsPosY = thiz->getPositionY();
+
+			   // 32 di DEPAN musuh (findTarget menandai titik di belakangnya)
+			   if (thiz->_mainTarget && thiz->_markPoint.x != 0)
+				   thiz->_markPoint.x = thiz->_mainTarget->getPositionX() + (thiz->_mainTarget->_isFlipped ? -32 : 32);
 
 			   if (thiz->formName() == HeroEnum::Sakura)
 			   {
