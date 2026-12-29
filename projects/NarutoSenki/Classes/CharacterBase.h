@@ -463,6 +463,7 @@ public:
 
 	// <e type="setContinue">skill06</e>: hanya lompat jika level >= 6
 	void setContinue(const string &target);
+	bool _justContinued = false;
 	// <e type="setSpawn">Minato,01</e>
 	void setSpawn(const string &arg);
 	// pilih satu secara acak setiap event dijalankan

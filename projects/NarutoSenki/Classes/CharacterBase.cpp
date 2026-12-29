@@ -1101,6 +1101,7 @@ FiniteTimeAction *CharacterBase::createAnimation(CCArray *ationArray, uint8_t fp
 	FiniteTimeAction *tempAction;
 	FiniteTimeAction *seq;
 	Ref *tObject;
+	bool hasContinue = false; // action ini punya <e type="setContinue">
 
 
 	CCARRAY_FOREACH(ationArray, tObject)
@@ -1162,6 +1163,7 @@ FiniteTimeAction *CharacterBase::createAnimation(CCArray *ationArray, uint8_t fp
 				else if (key == "setContinue")
 				{
 					list.pushBack(CallFunc::create(std::bind(&CharacterBase::setContinue, this, keyValue)));
+					hasContinue = true;
 				}
 				else if (key == "setSpawn")
 				{
@@ -1339,7 +1341,15 @@ FiniteTimeAction *CharacterBase::createAnimation(CCArray *ationArray, uint8_t fp
 	{
 		if (isReturnToIdle)
 		{
-			auto call = CallFunc::create(std::bind(&CharacterBase::idle, this));
+			auto call = hasContinue
+				? CallFunc::create([this]() {
+					// sudah lompat lewat setContinue: jangan timpa aksi tujuan dengan idle()
+					if (_justContinued)
+						_justContinued = false;
+					else
+						idle();
+				})
+				: CallFunc::create(std::bind(&CharacterBase::idle, this));
 			list.pushBack(call);
 		}
 
@@ -6044,6 +6054,7 @@ void CharacterBase::setContinue(const string &target)
 		_attackRangeX = it->second.rangeX;
 		_attackRangeY = it->second.rangeY;
 	}
+	_justContinued = true;
 	stopAllActions();
 	runAction(action);
 }
