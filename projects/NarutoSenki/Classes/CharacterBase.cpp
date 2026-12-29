@@ -3045,11 +3045,38 @@ void CharacterBase::setBullet(const string &requestedBullet)
 {
 	// AiCompat.lua (#Bullets): "RinSRK = TentenSRK" -> RinSRK memakai perilaku TentenSRK.
 	// aiName menentukan perilaku di bawah, resName adalah data xml yang dimuat.
-	const string aiName = AiCompat::resolveBulletFor(requestedBullet, getName(), _master ? _master->getName() : string());
+	string aiName = AiCompat::resolveBulletFor(requestedBullet, getName(), _master ? _master->getName() : string());
 	string resName = aiName;
-	if (aiName != requestedBullet && AiCompat::projectileXmlExists(requestedBullet, rootName()))
+	const bool hasXml = AiCompat::projectileXmlExists(requestedBullet, rootName());
+	if (hasXml)
 	{
 		resName = requestedBullet;
+	}
+
+	// AI dari tag Idle: <p type="attackType">PaperSRK</p>. Entri #Bullets tetap diutamakan.
+	// Harus diisi sebelum setID, karena setID sudah memakai behaviorIs().
+	AiCompat::xmlAiMap().erase(resName);
+	if (aiName == requestedBullet && hasXml)
+	{
+		CCArray *actions = CCArray::create();
+		if (KTools::readXMLToArray(AiCompat::unitPath("Projectile", requestedBullet, rootName()), actions, true) && actions->count() > 0)
+		{
+			CCArray *idle = (CCArray *)(actions->objectAtIndex(0));
+			CCArray *data = idle->count() > 0 ? (CCArray *)(idle->objectAtIndex(0)) : nullptr;
+			if (data && data->count() > 0)
+			{
+				string tag = ((CCDictionary *)(data->objectAtIndex(0)))->valueForKey("attackType")->m_sString;
+				if (tag == "PaperSRK")
+					tag = "PaperSrk"; // ejaan yang dipakai kode di bawah
+				// jenis serangan (aAttack, o_hit, ...) bukan nama AI
+				if (!tag.empty() && tag != requestedBullet && tag != "none" &&
+					tag.find("Attack") == string::npos && tag.find("_hit") == string::npos)
+				{
+					aiName = tag;
+					AiCompat::xmlAiMap()[resName] = tag;
+				}
+			}
+		}
 	}
 
 	auto bullet = Bullet::create();
