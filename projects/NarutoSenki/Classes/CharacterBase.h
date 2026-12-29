@@ -627,7 +627,7 @@ protected:
 public:
 	// <e type="setControl">unlock|lock</e>: arah hadap bisa diganti di tengah action
 	void				setControl(const string &arg);
-	void				stopAllActions() override;
+	void				stopAllActions();
 
 private:
 	void				updateControl();
