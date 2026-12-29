@@ -527,8 +527,34 @@ void GameLayer::updateViewPoint(float dt)
 	// tanah tetap di dasar layar
 	setScale(z);
 	const Vec2 A = getAnchorPointInPoints();
-	setPosition(Vec2(winSize.width / 2 - x * z - A.x * (1 - z), viewPoint.y * z - A.y * (1 - z)));
+	Vec2 pos(winSize.width / 2 - x * z - A.x * (1 - z), viewPoint.y * z - A.y * (1 - z));
+
+	// getaran layar: digeser acak dari posisi kamera, HUD tidak ikut
+	if (_shakeXTime > 0 && (_shakeXTime -= dt) > 0)
+		pos.x += CCRANDOM_MINUS1_1() * _shakeX;
+	else
+		_shakeX = 0;
+	if (_shakeYTime > 0 && (_shakeYTime -= dt) > 0)
+		pos.y += CCRANDOM_MINUS1_1() * _shakeY;
+	else
+		_shakeY = 0;
+	setPosition(pos);
 	// Director::sharedDirector()->getScheduler()->setTimeScale(1.0f);
+}
+
+void GameLayer::setShake(float strengthX, float strengthY, float duration)
+{
+	// getaran yang bertumpuk: ambil yang paling kuat dan paling lama per sumbu
+	if (strengthX > 0)
+	{
+		_shakeX = MAX(_shakeX, strengthX);
+		_shakeXTime = MAX(_shakeXTime, duration);
+	}
+	if (strengthY > 0)
+	{
+		_shakeY = MAX(_shakeY, strengthY);
+		_shakeYTime = MAX(_shakeYTime, duration);
+	}
 }
 
 void GameLayer::setTowerState(int charId)

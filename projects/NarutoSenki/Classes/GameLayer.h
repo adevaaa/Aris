@@ -69,6 +69,11 @@ public:
 
 	bool _isShacking;
 
+	// getaran layar per sumbu (durasi dalam detik), dipakai setShake / setShake2 / setShake3
+	void setShake(float strengthX, float strengthY, float duration);
+	float _shakeX = 0, _shakeXTime = 0;
+	float _shakeY = 0, _shakeYTime = 0;
+
 	int _playNum;
 	void checkBackgroundMusic(float dt);
 

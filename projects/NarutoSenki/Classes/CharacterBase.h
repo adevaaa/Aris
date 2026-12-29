@@ -472,6 +472,10 @@ public:
 	bool _justContinued = false;
 	// <e type="setSpawn">Minato,01</e>
 	void setSpawn(const string &arg);
+	void setShake(const string &arg, bool shakeX, bool shakeY);
+	// setDShake*: hanya jalan kalau AttackBox terakhir benar-benar kena lawan
+	void setDShake(const string &arg, bool shakeX, bool shakeY);
+	bool _boxHit = false;
 	// pilih satu secara acak setiap event dijalankan
 	void setRandomMon(const string &arg);
 	void setRandomBullet(const string &arg);

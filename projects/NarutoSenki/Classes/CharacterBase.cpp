@@ -1175,6 +1175,30 @@ FiniteTimeAction *CharacterBase::createAnimation(CCArray *ationArray, uint8_t fp
 				{
 					list.pushBack(CallFunc::create(std::bind(&CharacterBase::setSpawn, this, keyValue)));
 				}
+				else if (key == "setShake") // kiri-kanan
+				{
+					list.pushBack(CallFunc::create(std::bind(&CharacterBase::setShake, this, keyValue, true, false)));
+				}
+				else if (key == "setShake2") // atas-bawah
+				{
+					list.pushBack(CallFunc::create(std::bind(&CharacterBase::setShake, this, keyValue, false, true)));
+				}
+				else if (key == "setShake3") // acak X/Y
+				{
+					list.pushBack(CallFunc::create(std::bind(&CharacterBase::setShake, this, keyValue, true, true)));
+				}
+				else if (key == "setDShake")
+				{
+					list.pushBack(CallFunc::create(std::bind(&CharacterBase::setDShake, this, keyValue, true, false)));
+				}
+				else if (key == "setDShake2")
+				{
+					list.pushBack(CallFunc::create(std::bind(&CharacterBase::setDShake, this, keyValue, false, true)));
+				}
+				else if (key == "setDShake3")
+				{
+					list.pushBack(CallFunc::create(std::bind(&CharacterBase::setDShake, this, keyValue, true, true)));
+				}
 				else if (key == "setRandomMon")
 				{
 					list.pushBack(CallFunc::create(std::bind(&CharacterBase::setRandomMon, this, keyValue)));
@@ -1456,6 +1480,7 @@ void CharacterBase::disableHpBar(float dt)
 
 void CharacterBase::setDamage(CharacterBase *attacker)
 {
+	attacker->_boxHit = true;
 	setDamage(attacker, attacker->_effectType, attacker->_attackValue, _isFlipped);
 }
 
@@ -2235,6 +2260,7 @@ void CharacterBase::setDSound(const string &file)
 void CharacterBase::setAttackBox(const string &effectType)
 {
 	_effectType = effectType;
+	_boxHit = false; // diisi true oleh setDamage kalau ada lawan yang kena
 
 	if (_state == State::HURT)
 	{
@@ -3030,6 +3056,24 @@ void CharacterBase::stopMove(float dt)
 			}
 		}
 	}
+}
+
+// format: "kekuatan,durasi", durasi dalam 1/100 detik (sama dengan stopJump)
+void CharacterBase::setShake(const string &arg, bool shakeX, bool shakeY)
+{
+	float strength = 0, duration = 0;
+	if (sscanf(arg.c_str(), "%f,%f", &strength, &duration) != 2 || strength <= 0 || duration <= 0)
+	{
+		CCLOG("[setShake] %s: format salah '%s'", getName().c_str(), arg.c_str());
+		return;
+	}
+	getGameLayer()->setShake(shakeX ? strength : 0, shakeY ? strength : 0, duration / 100.0f);
+}
+
+void CharacterBase::setDShake(const string &arg, bool shakeX, bool shakeY)
+{
+	if (_boxHit)
+		setShake(arg, shakeX, shakeY);
 }
 
 void CharacterBase::stopJump(int stopTime)
