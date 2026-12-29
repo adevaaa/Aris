@@ -401,9 +401,10 @@ void HudLayer::initHeroInterface()
 	addChild(expLabel, 5000);
 
 	gameClock = CCLabelBMFont::create("00:00", Fonts::Default);
-	gameClock->setAnchorPoint(Vec2(0.5f, 0));
-	gameClock->setScale(0.4f);
-	gameClock->setPosition(Vec2(mScaleX * 25, 0));
+	// Timer di sebelah kanan jumlah mati (ikon tengkorak); jarak 14 cukup untuk angka 2 digit
+	gameClock->setAnchorPoint(Vec2(0, 1));
+	gameClock->setScale(0.3f);
+	gameClock->setPosition(Vec2(deadLabel->getPositionX() + 14, deadLabel->getPositionY()));
 	addChild(gameClock, 5000);
 
 	coinLabel = CCLabelBMFont::create(currentPlayer->getCoin_Value().asString().c_str(), Fonts::Arial);
