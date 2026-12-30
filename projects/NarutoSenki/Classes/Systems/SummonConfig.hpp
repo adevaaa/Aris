@@ -77,7 +77,7 @@ struct SummonDef
 	std::vector<int> lock;	 // skill owner terkunci selama clone hidup
 	std::vector<int> unlock; // skill owner terkunci tanpa clone, terbuka saat clone hidup
 	bool lockAll = false;	 // Skills = Lock
-	int spawnSet = -1; // SpawnSet = n: jarak spawn dari owner (px); -1 = bawaan
+	int spawnSet = -1; // SpawnSetX = n: jarak spawn dari owner (px); -1 = bawaan
 
 	// Stride: tanpa musuh, clone berjalan maju menyusuri lane (stepOn, seperti Kurama), bukan mengikuti owner.
 	// Dengan Stride + Area, clone bolak-balik seperti Akamaru: maju sampai batas Area (dari owner), kembali, maju lagi.
@@ -380,7 +380,7 @@ private:
 				if (!hasType)
 					CCLOG("[AiCompat] Summon %s: type '%s' tidak dikenal (Ninja/Kugutsu/Kuchiyose)", owner.c_str(), v.c_str());
 			}
-			else if (k == "spawnset")
+			else if (k == "spawnsetx")
 				def.spawnSet = atoi(v.c_str());
 			else if (k == "id")
 				def.id = atoi(v.c_str());

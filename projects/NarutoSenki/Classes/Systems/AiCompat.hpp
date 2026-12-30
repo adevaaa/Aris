@@ -90,7 +90,7 @@ public:
 		return cur;
 	}
 
-	// #Monster: "Nama = { AI, SpawnSet = n }" -> jarak spawn di depan pemilik (px); minus = di belakang pemilik.
+	// #Monster: "Nama = { AI, SpawnSetX = n }" -> jarak spawn di depan pemilik (px); minus = di belakang pemilik.
 	static float monSpawnSet(const std::string &monName)
 	{
 		ensureLoaded();
@@ -98,7 +98,7 @@ public:
 		return it == rawMonSpawnMap().end() ? -FLT_MAX : it->second; // -FLT_MAX = tidak diisi
 	}
 
-	// #Monster: "Nama = { AI, SpawnHeight = n }" -> geser tinggi spawn dari bawaan AI (+ naik, - turun)
+	// #Monster: "Nama = { AI, SpawnSetY = n }" -> geser tinggi spawn dari bawaan AI (+ naik, - turun)
 	static float monSpawnHeight(const std::string &monName)
 	{
 		ensureLoaded();
@@ -1610,7 +1610,7 @@ private:
 
 			if (section == "monster" || section == "mon" || section == "mons")
 			{
-				// bentuk { AI, SpawnSet = n } (satu baris); bentuk lama tetap berlaku
+				// bentuk { AI, SpawnSetX = n } (satu baris); bentuk lama tetap berlaku
 				if (val.size() > 1 && val.front() == '{' && val.back() == '}')
 				{
 					const std::string body = val.substr(1, val.size() - 2);
@@ -1623,9 +1623,9 @@ private:
 						const std::string part = trim(body.substr(start, comma - start));
 						start = comma + 1;
 						auto peq = part.find('=');
-						if (peq != std::string::npos && lower(trim(part.substr(0, peq))) == "spawnset")
+						if (peq != std::string::npos && lower(trim(part.substr(0, peq))) == "spawnsetx")
 							rawMonSpawnMap()[unquote(key)] = (float)atof(trim(part.substr(peq + 1)).c_str());
-						else if (peq != std::string::npos && lower(trim(part.substr(0, peq))) == "spawnheight")
+						else if (peq != std::string::npos && lower(trim(part.substr(0, peq))) == "spawnsety")
 							rawMonHeightMap()[unquote(key)] = (float)atof(trim(part.substr(peq + 1)).c_str());
 						else if (!part.empty())
 							rest += (rest.empty() ? "" : ",") + part;
