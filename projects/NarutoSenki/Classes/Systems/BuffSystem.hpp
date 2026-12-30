@@ -131,6 +131,7 @@ public:
 
 		c->_luaBuff = def;
 		SkillLock::recompute(c);
+		applyLuaStats(c, def, snap);
 		refreshIdle(c);
 		return true;
 	}
@@ -208,7 +209,10 @@ public:
 
 		c->_isArmored = snap.armored || def->armored2; // Armored2: menyala lagi setelah buff mati
 		c->_luaImmune = false;
+		restoreStats(c, snap);
 		snap = BuffSnapshot();
+		if (def->lua)
+			LuaAI::setActionResume(c); // setelah restoreStats, sebelum recompute supaya kunci #Buff tetap menang
 
 		SkillLock::recompute(c);
 		refreshIdle(c);
@@ -294,6 +298,45 @@ public:
 	}
 
 private:
+	// Untuk #Buff ber-flag Lua: panggil <Nama>.changeAction(self) dan catat damage/speed/range yang diubahnya, agar dipulihkan di end().
+	static void applyLuaStats(CharacterBase *c, const BuffDef *def, BuffSnapshot &snap)
+	{
+		if (!def->lua)
+			return;
+
+		const int64_t nAtk = c->getNAttackValue();
+		const int walk = c->_walkSpeed;
+		const int origin = c->_originSpeed;
+		snap.originSpeed = origin;
+		snap.nRangeX = c->_nAttackRangeX;
+		snap.nRangeY = c->_nAttackRangeY;
+
+		LuaAI::changeAction(c);
+
+		snap.nAtkDelta = (int64_t)c->getNAttackValue() - nAtk;
+		snap.speedChanged = c->_walkSpeed != walk || c->_originSpeed != origin;
+		snap.rangeChanged = c->_nAttackRangeX != snap.nRangeX || c->_nAttackRangeY != snap.nRangeY;
+	}
+
+	static void restoreStats(CharacterBase *c, const BuffSnapshot &snap)
+	{
+		if (snap.nAtkDelta != 0)
+		{
+			const int64_t value = (int64_t)c->getNAttackValue() - snap.nAtkDelta;
+			c->setNAttackValue((uint32_t)(value > 0 ? value : 0));
+		}
+		if (snap.speedChanged)
+		{
+			c->_originSpeed = snap.originSpeed;
+			c->_walkSpeed = snap.originSpeed;
+		}
+		if (snap.rangeChanged)
+		{
+			c->_nAttackRangeX = snap.nRangeX;
+			c->_nAttackRangeY = snap.nRangeY;
+		}
+	}
+
 	// XML karakter dibaca sekali dan disimpan di CharacterBase::_luaXml (dilepas di ~Hero).
 	static CCArray *ensureXml(CharacterBase *c)
 	{

@@ -34,6 +34,7 @@ struct BuffDef
 	bool imun = false;	  // tidak terkena damage
 	bool armored2 = false; // Armored2: kebal crowd control SEBELUM buff aktif, mati saat buff aktif, menyala lagi setelah buff mati
 	bool lockAll = false; // Skills = Lock: semua skill terkunci selama buff aktif
+	bool lua = false;	  // Lua: jalankan changeAction() / setActionResume() Lua saat buff mulai / habis
 	bool noCd = false;	  // CDSkill: skill baru (skillNN diganti) bebas CD hanya pada pemakaian pertama; CD XML berlaku setelahnya
 
 	std::vector<int> hide; // skill disembunyikan (dan dikunci) selama buff aktif
@@ -56,6 +57,14 @@ struct BuffSnapshot
 	int rangeY[6] = {0, 0, 0, 0, 0, 0};
 	uint32_t cd[6] = {0, 0, 0, 0, 0, 0};
 	double cdReadyAt[6] = {0, 0, 0, 0, 0, 0}; // CDSkill: kapan CD asli skill selesai (detik), berjalan selama buff
+
+	// damage / speed / range serangan dasar yang diubah onBuffStart() Lua
+	int64_t nAtkDelta = 0; // selisih, bukan nilai lama: kenaikan level selama buff tidak hilang
+	bool speedChanged = false;
+	bool rangeChanged = false;
+	int originSpeed = 0;
+	int nRangeX = 0;
+	int nRangeY = 0;
 };
 
 class BuffConfig
@@ -144,7 +153,7 @@ private:
 			if (eq == std::string::npos)
 			{
 				std::string f = SummonConfig::lower(SummonConfig::unquote(seg));
-				if (f == "armored" || f == "armor" || f == "armored2" || f == "armor2" || f == "imun" || f == "immune" || f == "invincible" || f == "cdskill")
+				if (f == "armored" || f == "armor" || f == "armored2" || f == "armor2" || f == "imun" || f == "immune" || f == "invincible" || f == "cdskill" || f == "lua")
 					items.push_back({f, "true"});
 				else if (!items.empty())
 					items.back().second += "," + seg;
@@ -194,6 +203,8 @@ private:
 				d.hide = SummonConfig::parseSkillList(v);
 			else if (k == "lock")
 				d.lock = SummonConfig::parseSkillList(v);
+			else if (k == "lua")
+				d.lua = true;
 			else if (k == "cdskill")
 			{
 				const std::string lv = SummonConfig::lower(SummonConfig::unquote(v));
