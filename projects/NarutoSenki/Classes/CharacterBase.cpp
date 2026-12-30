@@ -2509,7 +2509,8 @@ void CharacterBase::setBuff(int buffValue)
 					}
 				}
 			}
-			onHsBuffStart();
+			if (!LuaAI::call(this, "onHsBuffStart"))
+				onHsBuffStart();
 		}
 	}
 	else if (type == "cBuff")
@@ -2750,7 +2751,8 @@ void CharacterBase::disableBuff(float dt)
 		setSAttackValue3(getSAttackValue3() - _skillUPBuffValue);
 		_skillUPBuffValue = 0;
 
-		onSkillBuffEnd();
+		if (!LuaAI::call(this, "onSkillBuffEnd"))
+			onSkillBuffEnd();
 		removeBuffEffect("sBuff");
 	}
 	else if (_skillBuffEffect)

@@ -6,13 +6,11 @@ class Neji : public Hero
 	// armor selama hsBuff aktif
 	void onHsBuffStart() override
 	{
-		if (!LuaAI::call(this, "onHsBuffStart"))
-			_isArmored = true;
+		_isArmored = true;
 	}
 	void onSkillBuffEnd() override
 	{
-		if (!LuaAI::call(this, "onSkillBuffEnd"))
-			_isArmored = false;
+		_isArmored = false;
 	}
 
 	void perform() override
