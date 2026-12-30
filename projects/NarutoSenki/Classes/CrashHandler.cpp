@@ -14,6 +14,7 @@
 #include <string.h>
 #include <sys/stat.h>
 #include <time.h>
+#include <ucontext.h>
 #include <unistd.h>
 #include <unwind.h>
 
@@ -81,7 +82,18 @@ namespace
 		}
 	}
 
-	void handler(int sig, siginfo_t *si, void *)
+	// alamat di dalam library (dipakai untuk addr2line)
+	void emitAddr(int fd, const char *label, uintptr_t addr)
+	{
+		Dl_info info;
+		if (addr && dladdr((void *)addr, &info) && info.dli_fname)
+			emit(fd, "%s %08lx  %s (%s)", label, (unsigned long)(addr - (uintptr_t)info.dli_fbase), info.dli_fname,
+				 info.dli_sname ? info.dli_sname : "?");
+		else
+			emit(fd, "%s %p", label, (void *)addr);
+	}
+
+	void handler(int sig, siginfo_t *si, void *uc)
 	{
 		if (gInHandler)
 			_exit(128 + sig);
@@ -97,6 +109,19 @@ namespace
 
 		if (gCrashContext[0])
 			emit(fd, "context: %s", gCrashContext);
+
+		// PC/LR dari register saat crash, ditulis sebelum unwind: tetap tercatat walau unwind gagal
+		if (uc)
+		{
+			const ucontext_t *u = (const ucontext_t *)uc;
+#if defined(__aarch64__)
+			emitAddr(fd, "pc", (uintptr_t)u->uc_mcontext.pc);
+			emitAddr(fd, "lr", (uintptr_t)u->uc_mcontext.regs[30]);
+#elif defined(__arm__)
+			emitAddr(fd, "pc", (uintptr_t)u->uc_mcontext.arm_pc);
+			emitAddr(fd, "lr", (uintptr_t)u->uc_mcontext.arm_lr);
+#endif
+		}
 
 		Trace t;
 		t.n = 0;
