@@ -50,6 +50,7 @@ struct BuffDef
 struct BuffSnapshot
 {
 	bool armored = false;
+	bool gearCD = false; // Gear05 sudah dimiliki saat buff dipasang
 	bool has[6] = {false, false, false, false, false, false};
 	std::string type[6];
 	uint32_t value[6] = {0, 0, 0, 0, 0, 0};

@@ -42,6 +42,7 @@ public:
 		BuffSnapshot &snap = c->_luaBuffSnap;
 		snap = BuffSnapshot();
 		snap.armored = c->_isArmored;
+		snap.gearCD = c->isGearCD;
 
 		// animasi (aksi skillNN yang kosong / tidak ada dicatat di log agar mudah dicari)
 		struct Slot
@@ -103,6 +104,8 @@ public:
 			uint32_t value = 0, cd = 0;
 			int rx = 0, ry = 0, cp = 0;
 			c->readData(data, type, value, rx, ry, cd, cp);
+			if (c->isGearCD && slot <= 3) // Gear05: potongan CD juga berlaku untuk skill buff
+				cd = cd > 5 ? cd - 5 : 0;
 			writeSkill(c, slot, type, value, rx, ry, cd);
 			setSkillAction(c, slot, c->createAnimation(a, 10, false, true));
 			setSkillIcon(c, slot, true);
@@ -198,7 +201,10 @@ public:
 		{
 			if (!snap.has[slot])
 				continue;
-			writeSkill(c, slot, snap.type[slot], snap.value[slot], snap.rangeX[slot], snap.rangeY[slot], snap.cd[slot]);
+			uint32_t cd = snap.cd[slot];
+			if (c->isGearCD && !snap.gearCD && slot <= 3) // Gear05 dibeli saat buff aktif
+				cd = cd > 5 ? cd - 5 : 0;
+			writeSkill(c, slot, snap.type[slot], snap.value[slot], snap.rangeX[slot], snap.rangeY[slot], cd);
 			CCArray *base = baseArray(c, slot);
 			if (base)
 				setSkillAction(c, slot, c->createAnimation(base, 10, false, true));
