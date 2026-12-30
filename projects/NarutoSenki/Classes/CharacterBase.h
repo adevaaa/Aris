@@ -570,7 +570,9 @@ public:
 	void				setMonPer(float dt);
 	void				setBullet(const string &bulletName);
 	void				setBulletGroup(float dt);
+	Vec2				_bulletShift; // #Bullets SpawnSetX/Y, dipakai juga oleh setBulletGroup
 	void				setTrap(const string &trapName);
+	void				spawnTrap(const string &requestedTrap);
 
 	void				removeAllClones();
 

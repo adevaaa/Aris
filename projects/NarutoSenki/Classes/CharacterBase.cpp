@@ -3144,11 +3144,16 @@ void CharacterBase::setBullet(const string &requestedBullet)
 
 	getGameLayer()->addChild(bullet, -getPositionY());
 
+	// #Bullets SpawnSetX / SpawnSetY: ditambahkan ke posisi bawaan, sebelum peluru mulai bergerak
+	const auto spawnSet = AiCompat::bulletSpawnSet(requestedBullet);
+	_bulletShift = Vec2(_isFlipped ? -spawnSet.first : spawnSet.first, spawnSet.second);
+
 	if (aiName == "PaperSrk")
 	{
 		bullet->setScale(0.8f * bullet->_displayScale);
 		bullet->setPosition(Vec2(getPositionX() + (_isFlipped ? -32 : 32),
 								 getPositionY() + 52));
+		bullet->setPosition(bullet->getPosition() + _bulletShift);
 		bullet->attack(NAttack);
 		bullet->setMove(192, 2.0f, false);
 	}
@@ -3157,6 +3162,7 @@ void CharacterBase::setBullet(const string &requestedBullet)
 		bullet->setScale(0.8f * bullet->_displayScale);
 		bullet->setPosition(Vec2(getPositionX() + (_isFlipped ? -68 : 68),
 								 getPositionY() + 42));
+		bullet->setPosition(bullet->getPosition() + _bulletShift);
 		bullet->attack(NAttack);
 		bullet->setMove(192, 2.0f, false);
 	}
@@ -3165,6 +3171,7 @@ void CharacterBase::setBullet(const string &requestedBullet)
 		bullet->setScale(0.8f * bullet->_displayScale);
 		bullet->setPosition(Vec2(getPositionX() + (_isFlipped ? -76 : 76),
 								 getPositionY() + getHeight() / 2));
+		bullet->setPosition(bullet->getPosition() + _bulletShift);
 		if (_skillUPBuffValue)
 			bullet->setNAttackValue(bullet->getNAttackValue() + _skillUPBuffValue);
 
@@ -3178,6 +3185,7 @@ void CharacterBase::setBullet(const string &requestedBullet)
 		bullet->setScale(0.8f * bullet->_displayScale);
 		bullet->setPosition(Vec2(getPositionX() + (_isFlipped ? -32 : 32),
 								 getPositionY() + getHeight() / 2));
+		bullet->setPosition(bullet->getPosition() + _bulletShift);
 
 		bullet->setEaseIn(224, 2.0f);
 		bullet->attack(NAttack);
@@ -3190,12 +3198,14 @@ void CharacterBase::setBullet(const string &requestedBullet)
 			bullet->setScale(0.8f * bullet->_displayScale);
 			bullet->setPosition(Vec2(getPositionX() + (_isFlipped ? -42 : 42),
 									 getPositionY() + getHeight() / 2));
+			bullet->setPosition(bullet->getPosition() + _bulletShift);
 		}
 		else
 		{
 			bullet->setAnchorPoint(Vec2(0.5f, 0));
 			bullet->setPosition(Vec2(getPositionX() + (_isFlipped ? -42 : 42),
 									 getPositionY()));
+			bullet->setPosition(bullet->getPosition() + _bulletShift);
 		}
 
 		bullet->_originY = getPositionY();
@@ -3207,6 +3217,7 @@ void CharacterBase::setBullet(const string &requestedBullet)
 	{
 		bullet->setPosition(Vec2(getPositionX() + (_isFlipped ? -32 : 32),
 								 getPositionY() + getContentSize().height / 2));
+		bullet->setPosition(bullet->getPosition() + _bulletShift);
 
 		bullet->attack(NAttack);
 		bullet->setMove(192, 2.0f, false);
@@ -3238,11 +3249,13 @@ void CharacterBase::setBulletGroup(float dt)
 		{
 			Vec2 location = Vec2(getPositionX() + (_isFlipped ? -rangeX : rangeX), getPositionY() + (getHeight() / 2 + 23));
 			bullet->setPosition(location);
+			bullet->setPosition(bullet->getPosition() + _bulletShift);
 		}
 		else
 		{
 			Vec2 location = Vec2(getPositionX() + (_isFlipped ? -rangeX : rangeX), getPositionY() + (getHeight() / 2 - 23));
 			bullet->setPosition(location);
+			bullet->setPosition(bullet->getPosition() + _bulletShift);
 		}
 		getGameLayer()->addChild(bullet, kSkillEffectOrder);
 		bullet->idle();
@@ -3970,13 +3983,13 @@ void CharacterBase::setMon(const string &requestedMon)
 		getGameLayer()->addChild(monster, -monster->getPositionY());
 	}
 
-	// #Monster SpawnHeight: geser tinggi; SpawnSet: menimpa jarak depan/belakang, ikut flipped
+	// #Monster SpawnHeight: geser tinggi; SpawnSetX: menambah jarak depan/belakang, ikut flipped
 	const float spawnHeight = AiCompat::monSpawnHeight(requestedMon);
 	if (spawnHeight != 0.0f)
 		monster->setPositionY(monster->getPositionY() + spawnHeight);
 	const float spawnSet = AiCompat::monSpawnSet(requestedMon);
 	if (spawnSet != -FLT_MAX)
-		monster->setPositionX(getPositionX() + (_isFlipped ? -spawnSet : spawnSet));
+		monster->setPositionX(monster->getPositionX() + (_isFlipped ? -spawnSet : spawnSet));
 }
 
 void CharacterBase::setMonPer(float dt)
@@ -4010,7 +4023,28 @@ void CharacterBase::setMonPer(float dt)
 	getGameLayer()->addChild(monster, -monster->getPositionY());
 }
 
+// #Traps SpawnSetX / SpawnSetY: geser semua trap yang baru dibuat dari posisi bawaannya
 void CharacterBase::setTrap(const string &requestedTrap)
+{
+	auto children = getGameLayer()->getChildren();
+	const unsigned int oldCount = children ? children->count() : 0;
+
+	spawnTrap(requestedTrap);
+
+	const auto spawnSet = AiCompat::trapSpawnSet(requestedTrap);
+	children = getGameLayer()->getChildren();
+	if ((spawnSet.first == 0.0f && spawnSet.second == 0.0f) || !children)
+		return;
+
+	const Vec2 shift(_isFlipped ? -spawnSet.first : spawnSet.first, spawnSet.second);
+	for (unsigned int i = oldCount; i < children->count(); ++i)
+	{
+		auto trap = static_cast<CCNode *>(children->objectAtIndex(i));
+		trap->setPosition(trap->getPosition() + shift);
+	}
+}
+
+void CharacterBase::spawnTrap(const string &requestedTrap)
 {
 	// AiCompat.lua (#Traps): "Amaterasu2 = Amaterasu" -> Amaterasu2 memakai perilaku Amaterasu,
 	// dan bisa dipakai karakter mana pun lewat <e type="setTrap">Amaterasu2</e>.

@@ -90,7 +90,7 @@ public:
 		return cur;
 	}
 
-	// #Monster: "Nama = { AI, SpawnSetX = n }" -> jarak spawn di depan pemilik (px); minus = di belakang pemilik.
+	// #Monster: "Nama = { AI, SpawnSetX = n }" -> geser spawn ke depan dari bawaan AI (px); minus = ke belakang.
 	static float monSpawnSet(const std::string &monName)
 	{
 		ensureLoaded();
@@ -104,6 +104,59 @@ public:
 		ensureLoaded();
 		auto it = rawMonHeightMap().find(monName);
 		return it == rawMonHeightMap().end() ? 0.0f : it->second;
+	}
+
+	// #Bullets / #Traps: "Nama = { AI, SpawnSetX = n, SpawnSetY = n }" -> geser dari posisi bawaan (px).
+	// X: + ke depan (ikut arah hadap pemilik), Y: + naik. Tidak diisi = 0.
+	static std::pair<float, float> bulletSpawnSet(const std::string &name)
+	{
+		ensureLoaded();
+		auto it = rawBulletSpawnMap().find(name);
+		return it == rawBulletSpawnMap().end() ? std::pair<float, float>(0.0f, 0.0f) : it->second;
+	}
+	static std::pair<float, float> trapSpawnSet(const std::string &name)
+	{
+		ensureLoaded();
+		auto it = rawTrapSpawnMap().find(name);
+		return it == rawTrapSpawnMap().end() ? std::pair<float, float>(0.0f, 0.0f) : it->second;
+	}
+
+	static std::unordered_map<std::string, std::pair<float, float>> &rawBulletSpawnMap()
+	{
+		static std::unordered_map<std::string, std::pair<float, float>> map;
+		return map;
+	}
+	static std::unordered_map<std::string, std::pair<float, float>> &rawTrapSpawnMap()
+	{
+		static std::unordered_map<std::string, std::pair<float, float>> map;
+		return map;
+	}
+
+	// Ambil SpawnSetX / SpawnSetY dari "{ ... }" (satu baris); val tinggal berisi "Perilaku[, Master[, Tautan]]".
+	static void takeSpawnSet(const std::string &key, std::string &val,
+							 std::unordered_map<std::string, std::pair<float, float>> &offsets)
+	{
+		if (val.size() < 2 || val.front() != '{' || val.back() != '}')
+			return;
+		const std::string body = val.substr(1, val.size() - 2);
+		std::string rest;
+		for (size_t start = 0; start <= body.size();)
+		{
+			auto comma = body.find(',', start);
+			if (comma == std::string::npos)
+				comma = body.size();
+			const std::string part = trim(body.substr(start, comma - start));
+			start = comma + 1;
+			auto peq = part.find('=');
+			const std::string name = peq == std::string::npos ? std::string() : lower(trim(part.substr(0, peq)));
+			if (name == "spawnsetx")
+				offsets[unquote(key)].first = (float)atof(trim(part.substr(peq + 1)).c_str());
+			else if (name == "spawnsety")
+				offsets[unquote(key)].second = (float)atof(trim(part.substr(peq + 1)).c_str());
+			else if (!part.empty())
+				rest += (rest.empty() ? "" : ",") + part;
+		}
+		val = rest;
 	}
 
 	static std::unordered_map<std::string, float> &rawMonHeightMap()
@@ -687,6 +740,8 @@ public:
 		rawMonsterMap().clear();
 		rawMonSpawnMap().clear();
 		rawMonHeightMap().clear();
+		rawBulletSpawnMap().clear();
+		rawTrapSpawnMap().clear();
 		rawBulletMap().clear();
 		rawTrapMap().clear();
 		rawAliasMaster().clear();
@@ -1578,12 +1633,14 @@ private:
 
 			if (section == "bullet" || section == "bullets")
 			{
+				takeSpawnSet(key, val, rawBulletSpawnMap());
 				parseAlias(key, val, rawBulletMap(), "Bullet");
 				continue;
 			}
 
 			if (section == "trap" || section == "traps")
 			{
+				takeSpawnSet(key, val, rawTrapSpawnMap());
 				parseAlias(key, val, rawTrapMap(), "Trap");
 				continue;
 			}
