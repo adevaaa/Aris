@@ -4,6 +4,7 @@
 #include "HPBar.h"
 #include "MyUtils/CCShake.h"
 #include "UI/ModeMenuLayer.hpp"
+#include <chrono>
 #include "UI/ScoreBoardLayer.hpp"
 #include "Systems/AiCompat.hpp"
 #include "CCLuaEngine.h"
@@ -379,6 +380,25 @@ void HudLayer::initHeroInterface()
 			// Baris kill: x = winWidth-114 .. winWidth-32, y = winHeight-46 .. kira-kira winHeight-66.
 			modeBtn->restoreOr(Vec2(winWidth - 73, winHeight - 100 - modeBtn->getContentSize().height * modeScale / 2));
 			addChild(modeBtn, 5000);
+
+			// Tombol tersembunyi dulu. Ketuk 5x di bawah skor "VS" untuk memunculkan / menyembunyikan.
+			// Jeda antar ketukan maksimal 1,2 detik, lebih lama dari itu hitungan mulai dari 1.
+			modeBtn->setVisible(false);
+			const CCRect secretRect(winWidth / 2 - 60, winHeight - 64, 120, 32);
+			int taps = 0;
+			std::chrono::steady_clock::time_point lastTap;
+			auto secretTap = ScoreTapArea::create(secretRect, [modeBtn, taps, lastTap]() mutable {
+				const auto now = std::chrono::steady_clock::now();
+				if (taps > 0 && now - lastTap > std::chrono::milliseconds(1200))
+					taps = 0;
+				lastTap = now;
+				if (++taps < 5)
+					return;
+				taps = 0;
+				modeBtn->setVisible(!modeBtn->isVisible());
+			});
+			if (secretTap)
+				addChild(secretTap, 5000);
 		}
 	schedule(schedule_selector(HudLayer::updateAutoAI), 0.1f);
 

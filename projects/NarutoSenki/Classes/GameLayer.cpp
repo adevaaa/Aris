@@ -6,6 +6,7 @@
 #include "StartMenu.h"
 #include "Core/Provider.hpp"
 #include "GameMode/GameModeImpl.h"
+#include "UI/CameraPanLayer.hpp"
 
 GameLayer *_gLayer = nullptr;
 bool _isFullScreen = false;
@@ -244,6 +245,7 @@ void GameLayer::initHeros()
 
 	initTower();
 
+	addChild(CameraPanLayer::create(this));
 	schedule(schedule_selector(GameLayer::updateViewPoint), 0.00f);
 	scheduleOnce(schedule_selector(GameLayer::playGameOpeningAnimation), 0.5f);
 }
@@ -472,6 +474,12 @@ void GameLayer::setViewChar(CharacterBase *c)
 	viewChar = (c == currentPlayer) ? nullptr : c;
 }
 
+bool GameLayer::isAudible(const Vec2 &pos)
+{
+	const float focus = _viewFocusX >= 0 ? _viewFocusX : currentPlayer->getPosition().x;
+	return fabsf(pos.x - focus) < winSize.width / 2;
+}
+
 void GameLayer::updateViewPoint(float dt)
 {
 	if (!currentPlayer)
@@ -519,6 +527,16 @@ void GameLayer::updateViewPoint(float dt)
 	int y = MAX(playerPoint.y, winSize.width / 2);
 	x = MIN(x, (currentMap->getMapSize().width * currentMap->getTileSize().width) - winSize.width / (2 * z));
 	y = MIN(y, (currentMap->getMapSize().height * currentMap->getTileSize().height) - winSize.height / 2);
+
+	// geser manual: tidak berlaku saat kamera menyorot ougis
+	if (!ougisChar && _camPanX != 0)
+	{
+		const int base = x;
+		x = MAX(base + _camPanX, winSize.width / (2 * z));
+		x = MIN(x, mapW - winSize.width / (2 * z));
+		_camPanX = x - base; // mentok di tepi map: jangan menumpuk geseran
+	}
+	_viewFocusX = x;
 
 	Vec2 actualPoint = Vec2(x, y);
 	Vec2 centerPoint = Vec2(winSize.width / 2, y);

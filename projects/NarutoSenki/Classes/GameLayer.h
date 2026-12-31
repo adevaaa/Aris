@@ -104,6 +104,11 @@ public:
 	// kamera saja (ketuk ikon di papan skor), kontrol tetap di currentPlayer
 	CharacterBase *viewChar = nullptr;
 	void setViewChar(CharacterBase *c);
+	// geser map dengan jari (CameraPanLayer), kembali 0 saat dilepas
+	float _camPanX = 0;
+	// titik X yang sedang dilihat kamera: patokan suara
+	float _viewFocusX = -1;
+	bool isAudible(const Vec2 &pos);
 	void updateGameTime(float dt);
 
 	Hero *addHero(const HeroData &data, int charId);

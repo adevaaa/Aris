@@ -2209,19 +2209,8 @@ void CharacterBase::setSound(const string &file)
 {
 	if (UserDefault::sharedUserDefault()->getBoolForKey("isVoice"))
 	{
-		bool _isPlayable = false;
-		if (isPlayer() ||
-			abs((getPosition() - getGameLayer()->currentPlayer->getPosition()).x) < winSize.width / 2)
-		{
-			_isPlayable = true;
-		}
-		if (getGameLayer()->controlChar)
-		{
-			if (abs((getPosition() - getGameLayer()->controlChar->getPosition()).x) < winSize.width / 2)
-			{
-				_isPlayable = true;
-			}
-		}
+		// hanya terdengar di sekitar yang sedang dilihat kamera
+		const bool _isPlayable = getGameLayer()->isAudible(getPosition());
 
 		if (_isPlayable)
 		{
@@ -2235,19 +2224,8 @@ void CharacterBase::setDSound(const string &file)
 {
 	if (UserDefault::sharedUserDefault()->getBoolForKey("isVoice"))
 	{
-		bool _isPlayable = false;
-		if (isPlayer() ||
-			abs((getPosition() - getGameLayer()->currentPlayer->getPosition()).x) < winSize.width / 2)
-		{
-			_isPlayable = true;
-		}
-		if (getGameLayer()->controlChar)
-		{
-			if (abs((getPosition() - getGameLayer()->controlChar->getPosition()).x) < winSize.width / 2)
-			{
-				_isPlayable = true;
-			}
-		}
+		// hanya terdengar di sekitar yang sedang dilihat kamera
+		const bool _isPlayable = getGameLayer()->isAudible(getPosition());
 
 		if (_isPlayable && _isHitOne)
 		{
