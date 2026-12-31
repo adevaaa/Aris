@@ -33,7 +33,7 @@ public:
 	static void unloadAllCharsIMG(const vector<Hero *> &players);
 
 private:
-	void setLoadingAnimation(const char *player, int index);
+	void setLoadingAnimation(const char *player, int slot, bool isEnemy);
 
 	vector<string> loadVector;
 };

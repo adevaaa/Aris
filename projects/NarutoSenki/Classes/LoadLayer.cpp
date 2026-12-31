@@ -40,14 +40,13 @@ bool LoadLayer::init()
 
 	Sprite *loading_title = Sprite::createWithSpriteFrameName("loading_title.png");
 	loading_title->setAnchorPoint(Vec2(0, 0));
-	loading_title->setPosition(Vec2(2, winSize.height - loading_title->getContentSize().height - 2));
+	loading_title->setPosition(Vec2((winSize.width - loading_title->getContentSize().width) / 2, winSize.height - loading_title->getContentSize().height - 2));
 	addChild(loading_title, 3);
 
 	// produce the cloud
 	Sprite *cloud_left = Sprite::createWithSpriteFrameName("cloud.png");
-	cloud_left->setPosition(Vec2(0, 15));
+	cloud_left->setPosition(Vec2(0, winSize.height - (cloud_left->getContentSize().height + 15)));
 	cloud_left->setFlipX(true);
-	cloud_left->setFlipY(true);
 	cloud_left->setAnchorPoint(Vec2(0, 0));
 	addChild(cloud_left, 1);
 
@@ -75,19 +74,8 @@ bool LoadLayer::init()
 void LoadLayer::preloadIMG()
 {
 	auto herosDataVector = getGameModeHandler()->getHerosArray();
-	int count = herosDataVector.size();
-	if (count == 2) // 1v1
-		count = 0;
-	else if (count == 4) // Boss mode (3v1)
-		count = 3;
-	else if (count == 5) // Boss mode (4v1)
-		count = 4;
-	else if (count == 6) // 3v3
-		count = 3;
-	else if (count == 8) // 4v4
-		count = 4;
-
-	int i = 0;
+	int allyCount = 0;
+	int enemyCount = 0;
 	for (const auto &data : herosDataVector)
 	{
 		auto name = data.name;
@@ -97,9 +85,11 @@ void LoadLayer::preloadIMG()
 			loadVector.push_back(name);
 		}
 
-		if (i == 0 || (i < count && _enableGear))
-			setLoadingAnimation(name.c_str(), i);
-		i++;
+		// entri pertama = pemain; yang satu grup dengannya = tim sendiri
+		const bool isEnemy = data.group != herosDataVector[0].group;
+		int &slot = isEnemy ? enemyCount : allyCount;
+		if (slot < 4)
+			setLoadingAnimation(name.c_str(), slot++, isEnemy);
 	}
 
 	if (_isHardCoreMode)
@@ -122,11 +112,11 @@ void LoadLayer::preloadIMG()
 	setRand();
 	int num = rand() % 3 + 1;
 	Sprite *tips = Sprite::createWithSpriteFrameName(format("tip{}.png", num).c_str());
-	tips->setPosition(Vec2(winSize.width / 2, winSize.height / 2));
+	tips->setPosition(Vec2(winSize.width / 2, winSize.height / 2 + 15));
 	addChild(tips);
 
 	Sprite *loading = Sprite::createWithSpriteFrameName("loading_font.png");
-	loading->setPosition(Vec2(winSize.width - 120, 45));
+	loading->setPosition(Vec2(winSize.width / 2, 45));
 	auto fade = FadeOut::create(1.0f);
 	auto fadeseq = RepeatForever::create(newSequence(fade, fade->reverse()));
 	addChild(loading);
@@ -454,16 +444,19 @@ void LoadLayer::unloadAllCharsIMG(const vector<Hero *> &players)
 	}
 }
 
-void LoadLayer::setLoadingAnimation(const char *player, int index)
+void LoadLayer::setLoadingAnimation(const char *player, int slot, bool isEnemy)
 {
 	// Kalau frame {Hero}_Walk_01 tidak ada, sprite bernilai null dan game crash: catat hero-nya di log.
 	CrashContextScope crashScope;
-	setCrashContext("LoadLayer::setLoadingAnimation hero='%s' slot=%d frame='%s_Walk_01'", player, index, player);
+	setCrashContext("LoadLayer::setLoadingAnimation hero='%s' slot=%d frame='%s_Walk_01'", player, slot, player);
 
 	auto loadingAvator = Sprite::createWithSpriteFrameName(format("{}_Walk_01", player).c_str());
-	loadingAvator->setFlipX(true);
-	loadingAvator->setPosition(Vec2(winSize.width - 100 + index * 16, 30));
-	loadingAvator->setAnchorPoint(Vec2(0, 0));
+	// musuh di kiri menghadap kanan, tim sendiri di kanan menghadap kiri
+	const float textHalf = Sprite::createWithSpriteFrameName("loading_font.png")->getContentSize().width / 2;
+	const float offset = textHalf + 24 + slot * 24;
+	loadingAvator->setFlipX(!isEnemy);
+	loadingAvator->setAnchorPoint(Vec2(0.5f, 0));
+	loadingAvator->setPosition(Vec2(winSize.width / 2 + (isEnemy ? -offset : offset), 30));
 
 	// Jumlah frame jalan: #WalkLoading di AiCompat.lua; bila tidak ditulis, dihitung dari atlas (<Nama>_Walk_01, _02, ...)
 	ssize_t available = 0;
@@ -487,7 +480,7 @@ void LoadLayer::setLoadingAnimation(const char *player, int index)
 	auto tempAction = Animate::create(tempAnimation);
 	auto animAction = RepeatForever::create(tempAction);
 
-	addChild(loadingAvator);
+	addChild(loadingAvator, 4); // di depan awan dan bar bawah
 	loadingAvator->runAction(animAction);
 }
 
