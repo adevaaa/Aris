@@ -123,7 +123,7 @@ void LoadLayer::preloadIMG()
 	loading->runAction(fadeseq);
 
 	scheduleOnce(schedule_selector(LoadLayer::playBGM), 1.0f);
-	scheduleOnce(schedule_selector(LoadLayer::onLoadFinish), 3.0f);
+	scheduleOnce(schedule_selector(LoadLayer::onLoadFinish), 5.0f);
 }
 
 // Plist skill tambahan milik karakter: <Nama>_Skill2.plist, <Nama>_Skill3.plist, <Nama>_Skill4.plist, ...
@@ -451,12 +451,12 @@ void LoadLayer::setLoadingAnimation(const char *player, int slot, bool isEnemy)
 	setCrashContext("LoadLayer::setLoadingAnimation hero='%s' slot=%d frame='%s_Walk_01'", player, slot, player);
 
 	auto loadingAvator = Sprite::createWithSpriteFrameName(format("{}_Walk_01", player).c_str());
-	// musuh di kiri menghadap kanan, tim sendiri di kanan menghadap kiri
-	const float textHalf = Sprite::createWithSpriteFrameName("loading_font.png")->getContentSize().width / 2;
-	const float offset = textHalf + 24 + slot * 24;
+	// musuh di pojok kiri bawah menghadap kanan, tim sendiri di pojok kanan bawah menghadap kiri
+	const float fromEdge = 100 - slot * 16;
 	loadingAvator->setFlipX(!isEnemy);
-	loadingAvator->setAnchorPoint(Vec2(0.5f, 0));
-	loadingAvator->setPosition(Vec2(winSize.width / 2 + (isEnemy ? -offset : offset), 30));
+	// anchor dicerminkan supaya jarak kedua tim ke tepi layar sama
+	loadingAvator->setAnchorPoint(Vec2(isEnemy ? 1 : 0, 0));
+	loadingAvator->setPosition(Vec2(isEnemy ? fromEdge : winSize.width - fromEdge, 30));
 
 	// Jumlah frame jalan: #WalkLoading di AiCompat.lua; bila tidak ditulis, dihitung dari atlas (<Nama>_Walk_01, _02, ...)
 	ssize_t available = 0;
