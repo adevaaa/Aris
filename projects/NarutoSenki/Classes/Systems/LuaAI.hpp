@@ -801,8 +801,14 @@ void LuaAI::ensureMeta(lua_State *L)
 			luaAIPushProxy(L, h, true);
 			return 1;
 		}
-		CCLOG("[LuaAI] createSummon: '%s' belum didaftarkan", name);
-		lua_pushnil(L);
+		// nama bebas (mis. WhiteZetsu): dibuat lewat Provider dengan peran Summon (Kuchiyose)
+		Hero *h = Provider::create(name, Role::Summon, c->getGroup());
+		if (h && !h->_idleAction)
+		{
+			CCLOG("[LuaAI] createSummon: data unit %s tidak bisa dimuat (XML tidak ditemukan / animasi idle kosong)", name);
+			h = nullptr;
+		}
+		luaAIPushProxy(L, h, true);
 		return 1;
 	};
 
