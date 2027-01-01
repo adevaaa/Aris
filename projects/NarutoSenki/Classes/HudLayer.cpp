@@ -1418,6 +1418,16 @@ static float reportScale(const string &unit)
 	return scale != c.scale.end() ? scale->second : c.defaultScale;
 }
 
+// Gambar banner kill (<Nama>_rp.png) boleh tidak ada: pakai sprite kosong, jangan force close.
+static Sprite *createReportImage(const string &frame)
+{
+	Sprite *sprite = Sprite::createWithSpriteFrameName(frame.c_str());
+	if (sprite)
+		return sprite;
+	CCLOG("[Report] gambar tidak ada: %s", frame.c_str());
+	return Sprite::create();
+}
+
 static Sprite *createReportName(const string &unit)
 {
 	return createGlowText(" " + rpfName(rpfConfig(), unit) + " ", reportScale(unit));
@@ -1427,7 +1437,7 @@ Sprite *HudLayer::createReport(const string &slayer, const string &dead, float &
 {
 	Sprite *reportSprite = Sprite::create();
 
-	Sprite *slain_p = Sprite::createWithSpriteFrameName(format("{}_rp.png", slayer).c_str());
+	Sprite *slain_p = createReportImage(format("{}_rp.png", slayer));
 	slain_p->setAnchorPoint(Vec2(0, 0.5f));
 	slain_p->setPosition(Vec2(0, 0));
 	reportSprite->addChild(slain_p);
@@ -1444,14 +1454,14 @@ Sprite *HudLayer::createReport(const string &slayer, const string &dead, float &
 	slain->setPosition(Vec2(slain_pf->getPositionX() + slain_pf->getContentSize().width * slain_pf->getScaleX(), 0));
 
 	Sprite *death_pf = dead != kRoleTower ? createReportName(dead)
-										: Sprite::createWithSpriteFrameName(format("{}_rpf.png", dead).c_str());
+										: createReportImage(format("{}_rpf.png", dead));
 	death_pf->setAnchorPoint(Vec2(0, 0.5f));
 	death_pf->setPosition(Vec2(slain->getPositionX() + slain->getContentSize().width * slain->getScaleX(), 0));
 	reportSprite->addChild(death_pf);
 	Sprite *death_p;
 	if (dead != kRoleTower)
 	{
-		death_p = Sprite::createWithSpriteFrameName(format("{}_rp.png", dead).c_str());
+		death_p = createReportImage(format("{}_rp.png", dead));
 		death_p->setAnchorPoint(Vec2(0, 0.5f));
 		death_p->setPosition(Vec2(death_pf->getPositionX() + death_pf->getContentSize().width * death_pf->getScaleX(), 0));
 		reportSprite->addChild(death_p);
