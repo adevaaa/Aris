@@ -1,3 +1,4 @@
+#include <memory>
 #include "CharacterBase.h"
 #include "Core/Provider.hpp"
 #include "HudLayer.h"
@@ -1373,6 +1374,10 @@ FiniteTimeAction *CharacterBase::createAnimation(CCArray *ationArray, uint8_t fp
 	if (hasControl && !isLoop)
 		list.pushBack(CallFunc::create([this]() { _controlUnlocked = false; }));
 
+	// Semua frame hilang (plist belum dimuat): Sequence kosong = null = force close di RepeatForever.
+	if (list.empty())
+		list.pushBack(DelayTime::create(1.0f / fps));
+
 	if (isLoop)
 	{
 		seq = RepeatForever::create(Sequence::create(list));
@@ -1745,7 +1750,11 @@ void CharacterBase::setDamgeDisplay(int value, const char *font)
 		_damageArray.push_back(damageFont);
 
 		auto sd = ScaleBy::create(0.2f, 0.5f);
-		auto call = CallFunc::create(std::bind(&CharacterBase::removeDamageDisplay, this));
+		// Tahan karakter di memori sampai angka damage selesai: boneka / clone / flog bisa
+		// mati dan dihapus duluan (force close di removeDamageDisplay).
+		retain();
+		std::shared_ptr<CharacterBase> alive(this, [](CharacterBase *c) { c->release(); });
+		auto call = CallFunc::create([alive]() { alive->removeDamageDisplay(); });
 		auto mv = MoveBy::create(0.4f, Vec2(0, 12));
 		auto fadeOut = FadeOut::create(0.4f);
 		auto sp = Spawn::create(fadeOut, mv, nullptr);

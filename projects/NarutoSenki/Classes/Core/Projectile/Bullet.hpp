@@ -116,6 +116,8 @@ protected:
 
 		if (AiCompat::behaviorIs(getName(), ProjectileEnum::Amaterasu))
 		{
+			for (auto c : getGameLayer()->_CharacterArray)
+				c->removeMon(this);
 			auto call = CallFunc::create(std::bind(&Bullet::removeFromParent, this));
 			auto seq = newSequence(getDeadAction(), call);
 			runAction(seq);
@@ -134,8 +136,8 @@ protected:
 				}
 			}
 
-			if (_master)
-				_master->removeMon(this);
+			for (auto c : getGameLayer()->_CharacterArray)
+				c->removeMon(this);
 			removeFromParent();
 		}
 	}

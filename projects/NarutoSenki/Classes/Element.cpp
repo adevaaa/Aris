@@ -347,16 +347,10 @@ void Monster::dealloc()
 		return;
 	}
 
-	if (AiCompat::behaviorIs(getName(), SummonEnum::SmallSlug))
-	{
-		if (_secmaster)
-			_secmaster->removeMon(this);
-	}
-	else
-	{
-		if (_master)
-			_master->removeMon(this);
-	}
+	// Hapus dari daftar SEMUA karakter yang masih hidup. Pemilik daftar tidak selalu _master
+	// (clone yang memanggil unit, KageHand), sisa pointernya membuat force close di Hero::dealloc.
+	for (auto c : getGameLayer()->_CharacterArray)
+		c->removeMon(this);
 
 	if (AiCompat::behaviorIs(getName(), SkillEnum::KageHand) || AiCompat::behaviorIs(getName(), SkillEnum::Kage))
 	{
