@@ -315,6 +315,12 @@ void Monster::setAI(float dt)
 	}
 }
 
+void removeFromAllMonsterLists(CharacterBase *mon)
+{
+	for (auto c : getGameLayer()->_CharacterArray)
+		c->removeMon(mon);
+}
+
 void Monster::dealloc()
 {
 	stopAllActions();
@@ -349,8 +355,7 @@ void Monster::dealloc()
 
 	// Hapus dari daftar SEMUA karakter yang masih hidup. Pemilik daftar tidak selalu _master
 	// (clone yang memanggil unit, KageHand), sisa pointernya membuat force close di Hero::dealloc.
-	for (auto c : getGameLayer()->_CharacterArray)
-		c->removeMon(this);
+	removeFromAllMonsterLists(this);
 
 	if (AiCompat::behaviorIs(getName(), SkillEnum::KageHand) || AiCompat::behaviorIs(getName(), SkillEnum::Kage))
 	{

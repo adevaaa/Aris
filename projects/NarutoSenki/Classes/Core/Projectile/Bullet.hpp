@@ -4,6 +4,9 @@
 #include "Systems/AiCompat.hpp"
 
 // TODO: Rename to 'Projectile'
+// didefinisikan di Element.cpp (di file ini class Hero belum lengkap)
+void removeFromAllMonsterLists(CharacterBase *mon);
+
 class Bullet : public CharacterBase
 {
 public:
@@ -116,8 +119,7 @@ protected:
 
 		if (AiCompat::behaviorIs(getName(), ProjectileEnum::Amaterasu))
 		{
-			for (auto c : getGameLayer()->_CharacterArray)
-				c->removeMon(this);
+			removeFromAllMonsterLists(this);
 			auto call = CallFunc::create(std::bind(&Bullet::removeFromParent, this));
 			auto seq = newSequence(getDeadAction(), call);
 			runAction(seq);
@@ -136,8 +138,7 @@ protected:
 				}
 			}
 
-			for (auto c : getGameLayer()->_CharacterArray)
-				c->removeMon(this);
+			removeFromAllMonsterLists(this);
 			removeFromParent();
 		}
 	}
